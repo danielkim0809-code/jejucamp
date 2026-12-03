@@ -1,0 +1,34 @@
+# 기본적으로 모든 로컬 산출물·환경·문서·DB·인증 파일을 제외하고 배포 필수 항목만 허용
+*
+
+!Dockerfile
+!package.json
+!package-lock.json
+!src/
+!src/*.mjs
+!public/
+!public/index.html
+!public/workspace.*
+!public/channels.*
+!data/
+!data/profiles/
+!data/profiles/*.json
+!data/synthetic-fixtures.json
+!data/verified-demo-cases.json
+!data/contracts/
+!data/contracts/*.md
+
+# 어떠한 경우에도 로컬 SQLite·환경변수·인증키·임시 폴더 제외 보장
+var/
+*.sqlite
+*.sqlite-*
+*.db
+*.db-*
+.env*
+*credentials*
+*secret*
+*key*.json
+*.pem
+.venv*
+node_modules/
+.git/

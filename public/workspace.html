@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>견적톡 · 견적 운영팀</title><link rel="stylesheet" href="/workspace.css"><script defer src="/workspace.js"></script></head>
+<body>
+<header><a class="brand" href="/workspace"><i class="mark" aria-hidden="true">•••</i> 견적톡</a><span class="division">영업 운영팀</span><div class="head-right"><span class="demo">가상 거래 시연</span><a href="/index.html">상세 콘솔 ↗</a><button id="account">로그인</button></div></header>
+<main><aside class="sidebar"><div class="side-top"><h1>업무 대화</h1><button id="new" class="yellow">＋ 문서 접수</button></div>
+<label class="search"><span aria-hidden="true">⌕</span><input id="search" placeholder="문서명 또는 접수번호 검색" aria-label="업무 목록 검색"></label>
+<nav aria-label="업무 목록"><button data-tab="docs" aria-pressed="true">거래문서</button><button data-tab="runs" aria-pressed="false">실행 기록</button><button data-tab="inbox" aria-pressed="false">수신함</button></nav>
+<div id="list" class="list"></div><a class="switch-link" href="/channels">업종 전환 · 카카오 스킬 ↗</a></aside>
+<section class="room"><div class="room-head"><span class="team-icon" aria-hidden="true">톡</span><div><h2 id="title">견적 운영팀</h2><small id="subtitle">업무를 불러오는 중입니다.</small></div></div>
+<div id="thread" class="thread" aria-label="업무 대화 내용"></div><div class="actions" id="actions"></div></section>
+<aside class="inspector"><h2>업무 상세</h2><div id="info"></div></aside></main>
+<div id="message" role="status" hidden></div>
+<dialog id="dialog"><form id="form"><div class="dialog-head"><h2 id="dialog-title"></h2><button type="button" id="close" aria-label="닫기">×</button></div><div id="fields"></div><p class="error" id="error" role="alert"></p><button id="submit" class="yellow">확인</button></form></dialog>
+</body></html>

@@ -1,0 +1,40 @@
+{
+  "name": "quote-ops-stage1-lookup",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "description": "전자부품 중소기업 견적 운영팀: 가상 계약 근거 연결 조회·부분 입고 배정 규칙·ADK 자연어 진입점 및 채점기",
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "scripts": {
+    "mcp": "node src/mcp.mjs",
+    "test:rules": "node scripts/test-rules.mjs",
+    "reproduce": "node scripts/reproduce-scenarios.mjs",
+    "test:grader": "node scripts/verify-grader.mjs",
+    "test:team-renderer": "node scripts/verify-team-renderer.mjs",
+    "test:trace-guard": ".venv-adk\\Scripts\\python.exe scripts/verify-call-trace-guard.py",
+    "test:live-compare": "node scripts/compare-live-scenarios.mjs",
+    "test:approval": "node scripts/verify-approval-workflow.mjs",
+    "test:inbox": "node scripts/verify-test-inbox.mjs",
+    "test:agent-trace": "node scripts/verify-agent-trace-view.mjs",
+    "test:custom-quote": "node scripts/verify-custom-quote.mjs",
+    "test:stage45": "node scripts/verify-stage45.mjs",
+    "test:remediation": "node scripts/verify-stage45-remediation.mjs",
+    "test:doc-intake": "node scripts/verify-doc-intake.mjs",
+    "test:doc-followup": "node scripts/verify-doc-followup-1203.mjs",
+    "check:vertex-search": ".venv-adk\\Scripts\\python.exe scripts/check-vertex-search-status.py",
+    "review:serve": "node src/review-server.mjs",
+    "demo:live": "node scripts/run-live-demo-publish.mjs",
+    "doc:live": "node scripts/run-live-doc-intake.mjs",
+    "adk:preflight": ".venv-adk\\Scripts\\python.exe scripts/run_adk_inquiry.py --mode preflight",
+    "adk:run": ".venv-adk\\Scripts\\python.exe scripts/run_adk_inquiry.py --mode auto",
+    "team:live": ".venv-adk\\Scripts\\python.exe scripts/run_team_collaboration.py",
+    "test": "node scripts/test-rules.mjs && node scripts/reproduce-scenarios.mjs && node scripts/verify-grader.mjs && node scripts/verify-team-renderer.mjs && .venv-adk\\Scripts\\python.exe scripts/verify-call-trace-guard.py && node scripts/compare-live-scenarios.mjs && node scripts/verify-approval-workflow.mjs && node scripts/verify-test-inbox.mjs && node scripts/verify-agent-trace-view.mjs && node scripts/verify-custom-quote.mjs && node scripts/verify-stage45.mjs && node scripts/verify-stage45-remediation.mjs && node scripts/verify-doc-intake.mjs && node scripts/verify-doc-followup-1203.mjs"
+  },
+  "dependencies": {
+    "@google-cloud/firestore": "^9.4.1",
+    "@modelcontextprotocol/sdk": "^1.0.0",
+    "zod": "^4.0.0"
+  }
+}

@@ -1,0 +1,2033 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>견적 초안 검산 및 담당자 승인 콘솔 (시연용 가상 데이터)</title>
+  <style>
+    :root {
+      --bg: #f6f8fb;
+      --panel: #ffffff;
+      --border: #d8dee9;
+      --text: #1b2430;
+      --muted: #5a6577;
+      --primary: #1d4ed8;
+      --publish: #047857;
+      --ok-bg: #ecfdf5;
+      --ok-fg: #065f46;
+      --warn-bg: #fffbeb;
+      --warn-fg: #92400e;
+      --err-bg: #fef2f2;
+      --err-fg: #991b1b;
+      --run-bg: #eff6ff;
+      --run-fg: #1e40af;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Pretendard", "Malgun Gothic", -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    header {
+      background: #0f172a;
+      color: #f8fafc;
+      padding: 14px 24px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+    header h1 { margin: 0; font-size: 18px; }
+    .safety-banner {
+      background: #fef3c7;
+      color: #78350f;
+      border-bottom: 1px solid #fcd34d;
+      padding: 8px 24px;
+      font-size: 13px;
+      font-weight: 600;
+    }
+    main {
+      max-width: 1340px;
+      margin: 18px auto;
+      padding: 0 20px 40px;
+      display: grid;
+      grid-template-columns: 360px 1fr;
+      gap: 18px;
+    }
+    @media (max-width: 960px) { main { grid-template-columns: 1fr; } }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px;
+      margin-bottom: 14px;
+    }
+    .card h2 { margin: 0 0 10px; font-size: 15px; }
+    .btn-row { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+    button {
+      cursor: pointer;
+      border: 1px solid var(--border);
+      background: #fff;
+      color: var(--text);
+      padding: 7px 11px;
+      border-radius: 6px;
+      font-size: 13px;
+      font-weight: 600;
+    }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    button.primary { background: var(--primary); color: #fff; border-color: var(--primary); }
+    button.publish { background: var(--publish); color: #fff; border-color: var(--publish); }
+    button.danger { background: #fff1f2; color: #be123c; border-color: #fda4af; }
+    .draft-item, .receipt-item, .run-item {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px;
+      margin-bottom: 8px;
+      cursor: pointer;
+    }
+    .draft-item.active, .run-item.active { border-color: var(--primary); background: #eff6ff; }
+    .receipt-item:hover { border-color: var(--publish); background: #f0fdf4; }
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+    }
+    .badge.APPROVED, .badge.RECEIPT, .badge.COMPLETED, .badge.CONFIRMED, .badge.TENTATIVE_PLANNED { background: var(--ok-bg); color: var(--ok-fg); }
+    .badge.RUNNING { background: var(--run-bg); color: var(--run-fg); border: 1px solid #93c5fd; }
+    .badge.PENDING_APPROVAL, .badge.PENDING_CEO_APPROVAL, .badge.PENDING_CEO_DECISION, .badge.PARTIAL_TENTATIVE_CONFIRMATION_REQUIRED, .badge.UNDECIDED_CONFIRMATION_REQUIRED { background: var(--warn-bg); color: var(--warn-fg); }
+    .badge.VALIDATION_REJECTED, .badge.INVALIDATED_BY_DRAFT_CHANGE, .badge.EXPIRED, .badge.FAILED, .badge.REJECTED_BY_CEO, .badge.REJECTED {
+      background: var(--err-bg); color: var(--err-fg);
+    }
+    .badge.PROVENANCE_LIVE { background: #dbeafe; color: #1e40af; border: 1px solid #93c5fd; }
+    .badge.PROVENANCE_RULE { background: #f3e8ff; color: #6b21a8; border: 1px solid #d8b4fe; }
+    .role-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      border: 1px solid var(--border);
+      background: #f8fafc;
+    }
+    .role-pill.completed { background: var(--ok-bg); color: var(--ok-fg); border-color: #a7f3d0; }
+    .role-pill.active { background: var(--run-bg); color: var(--run-fg); border-color: #60a5fa; }
+    .role-pill.skipped { background: #f1f5f9; color: #64748b; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 8px; }
+    th, td { border: 1px solid var(--border); padding: 7px 9px; text-align: left; }
+    th { background: #f8fafc; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 12px; word-break: break-all; }
+    .form-grid { display: grid; grid-template-columns: 1fr 1fr 120px; gap: 8px; margin-bottom: 8px; }
+    .lookup-row { display: grid; grid-template-columns: 1fr auto; gap: 6px; margin-bottom: 10px; }
+    input[type="text"], input[type="number"], input[type="date"], input[type="password"], select {
+      width: 100%; padding: 7px 9px; border: 1px solid var(--border); border-radius: 6px; font-size: 13px; background: #fff;
+    }
+    input[readonly] { background: #f1f5f9; color: #475569; }
+    .field-label { display: block; font-size: 12px; font-weight: 700; color: #334155; margin: 7px 0 3px; }
+    .chip-btn { font-size: 11.5px; padding: 4px 8px; background: #f8fafc; }
+    pre {
+      background: #f8fafc; border: 1px solid var(--border); border-radius: 6px;
+      padding: 10px; font-size: 12px; white-space: pre-wrap; max-height: 240px; overflow-y: auto;
+    }
+    .step-list {
+      max-height: 250px;
+      overflow-y: auto;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 12px;
+      background: #f8fafc;
+      margin-top: 8px;
+    }
+    .step-row {
+      padding: 6px 0;
+      border-bottom: 1px dashed #e2e8f0;
+      font-size: 12.5px;
+    }
+    .step-row:last-child { border-bottom: none; }
+    .alert { padding: 10px 12px; border-radius: 6px; font-size: 13px; margin-top: 8px; }
+    .alert.ok { background: var(--ok-bg); color: var(--ok-fg); border: 1px solid #a7f3d0; }
+    .alert.err { background: var(--err-bg); color: var(--err-fg); border: 1px solid #fecaca; }
+    .alert.info { background: var(--run-bg); color: var(--run-fg); border: 1px solid #bfdbfe; }
+    .receipt-viewer-card { border: 2px solid var(--publish); background: #fcfffd; }
+    .trace-viewer-card { border: 2px solid #2563eb; background: #fcfdff; }
+  </style>
+</head>
+<body>
+  <header>
+    <a style="color:#fff1a4" href="/workspace">견적톡 업무 화면 ↗</a>
+    <h1>전자부품 견적 운영팀 · 초안 서버 검산 및 담당자 승인 콘솔</h1>
+    <div style="font-size:12px;opacity:0.9;">실제 ADK·MCP 행동 관찰(600/320) · 명시적 승인 결속 · 영속 테스트 수신함</div>
+  </header>
+  <div class="safety-banner">
+    [안전 경계 고지] 모든 거래처(삼성전자 등)·품목·단가·계약서·사내 견적대장·생산 가계획은 시연용 가상 자료입니다. 공개 화면은 인증된 실행기가 기록한 요약과 결재·사내 반영 상태를 열람하며(방문자 모델 호출 차단·역할 비밀/토큰/내부 추론 미노출), 에이전트에는 승인 도구가 부여되지 않으며(사내 반영은 최종 승인 후 서버 내부 전용 실행 MCP만 수행), 실제 고객 메일·외부 기업 ERP 발송 및 실물 재고 차감을 수행하지 않습니다.
+  </div>
+
+  <main>
+    <section>
+      <div class="card" id="authSessionCard">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:6px;">
+          <h2 style="margin:0;">사내 데모 신원 서버 인증 · 결재 규정</h2>
+          <span class="badge PENDING_APPROVAL" id="demoPolicyDefaultBadge">회사 정책: 데모 기본값</span>
+        </div>
+        <div id="companyPolicyBanner" style="font-size:11.5px;padding:7px 9px;background:#fffbeb;border:1px solid #fde68a;border-radius:6px;color:#78350f;margin-bottom:8px;">
+          <strong>전결 규정(시연용 데모 기본값):</strong> 서버 원본 검산 세전 <strong>≤ 1,000,000원</strong>은 <strong>담당자(OPERATOR)</strong> 전결, <strong>&gt; 1,000,000원</strong>은 담당자 검토·상신 후 별도 <strong>대표 승인 요청함</strong>에서 <strong>대표(CEO)</strong> 승인 시에만 최종 확정됩니다.
+        </div>
+        <div id="currentAuthStatusBox" style="font-size:12px;margin-bottom:8px;">세션 확인 중...</div>
+        <div id="demoLoginFormBox">
+          <label class="field-label" for="demoLoginRoleSelect">로그인할 데모 신원 (드롭다운 변경만으로는 권한 미부여)</label>
+          <select id="demoLoginRoleSelect">
+            <option value="OPERATOR" selected>OPERATOR · 데모 담당자 (견적운영 담당자)</option>
+            <option value="CEO">CEO · 데모 대표 (대표이사 · 초과건 결재권자)</option>
+          </select>
+          <label class="field-label" for="demoAccessCodeInput">역할 전용 비공개 인증코드 (Secret Manager / 서버 환경변수 검증)</label>
+          <div class="lookup-row" style="margin-bottom:6px;">
+            <input id="demoAccessCodeInput" type="password" autocomplete="off" value="" placeholder="비공개 인증코드 입력" />
+            <button id="btnDemoLogin" type="button" class="primary" onclick="submitDemoLogin()">세션 로그인</button>
+          </div>
+          <div style="font-size:11px;color:var(--muted);">
+            * 두 역할을 동시에 시연할 때는 일반 브라우저 창(OPERATOR)과 시크릿/별도 프로필 창(CEO)에서 각각 로그인해 독립 세션 쿠키로 검증합니다.
+          </div>
+        </div>
+        <div id="authActionFeedback"></div>
+      </div>
+
+      <div class="card">
+        <h2>0. 실제 ADK·MCP 행동 관찰 기록 (600 vs 320)</h2>
+        <div style="font-size:12px;color:var(--muted);margin-bottom:8px;">
+          발표자 실행기가 기록한 동일 500개 문의의 재고 조건별 실제 호출·도구 결과를 열람합니다.
+        </div>
+        <div class="btn-row">
+          <button id="btnOpenLatest600" onclick="openScenarioLatestRun('stock_600')">재고 600 실행 열기</button>
+          <button id="btnOpenLatest320" onclick="openScenarioLatestRun('stock_320')">재고 320 실행 열기</button>
+          <button id="btnCompare600And320" onclick="togglePairComparisonView()">600 vs 320 비교</button>
+        </div>
+        <div id="agentRunList" style="font-size:12px;color:var(--muted);">불러오는 중...</div>
+      </div>
+
+      <div class="card" id="customQuoteFormCard">
+        <h2>1-A. 맞춤 수량·희망 납기 견적 만들기 (삼성전자 · A커넥터)</h2>
+        <div style="font-size:12px;color:var(--muted);margin-bottom:8px;">
+          고정 예시(500개·12/11)에 묶이지 않고 요청 수량과 희망 납기를 직접 입력해 서버에 요청 원본을 저장하고 검토→승인→테스트 수신함까지 동일 값으로 연결합니다. (누락·오류 시 500개로 자동 채우지 않음)
+        </div>
+        <div style="font-size:12px;padding:7px 9px;background:#f8fafc;border:1px solid var(--border);border-radius:6px;margin-bottom:6px;">
+          거래처: <strong>삼성전자 (시연용 가상 고객 · CUST-SAMSUNG-SYNTH)</strong><br/>
+          품목: <strong>A커넥터 (PART-A-CONN · 계약 단가 세전 2,000원)</strong>
+        </div>
+        <label class="field-label" for="customScenarioSelect">재고·창고 입고 조건</label>
+        <select id="customScenarioSelect">
+          <option value="stock_320" selected>가용재고 320개 · 2026-12-14 창고 입고 예정 180개 (기본 예시)</option>
+          <option value="stock_600">가용재고 600개 (충분 조건)</option>
+          <option value="partial_inbound_50">가용재고 320개 · 2026-12-14 부분 입고 50개</option>
+        </select>
+        <label class="field-label" for="customRequestedQtyInput">요청 수량 (개, 필수 · 양의 정수)</label>
+        <input id="customRequestedQtyInput" type="number" min="1" step="1" value="" placeholder="직접 입력 (예: 275, 450, 530)" />
+        <label class="field-label" for="customRequestedDateInput">고객 희망 납기일 (YYYY-MM-DD, 필수)</label>
+        <input id="customRequestedDateInput" type="date" value="" placeholder="YYYY-MM-DD (예: 2026-12-18)" />
+        <div style="margin-top:6px;margin-bottom:8px;">
+          <span style="font-size:11.5px;color:var(--muted);display:block;margin-bottom:4px;">빠른 예시 입력 (클릭 시 입력칸에 채움):</span>
+          <div class="btn-row" style="margin-bottom:0;">
+            <button type="button" class="chip-btn" onclick="fillCustomExample(275, '2026-12-18')">275개 (입고불필요)</button>
+            <button type="button" class="chip-btn" onclick="fillCustomExample(500, '2026-12-18')">500개 (100만원 담당자경계)</button>
+            <button type="button" class="chip-btn" onclick="fillCustomExample(501, '2026-12-18')">501개 (100.2만원 대표상신)</button>
+            <button type="button" class="chip-btn" onclick="fillCustomExample(530, '2026-12-22')">530개 (미확보30→가계획30)</button>
+          </div>
+        </div>
+        <button id="btnCreateCustomQuote" type="button" class="primary" style="width:100%;" onclick="submitCustomInquiryForm()">
+          맞춤 견적 초안 생성 및 요청 원본 서버 저장
+        </button>
+        <div id="customInquiryFeedback"></div>
+      </div>
+
+      <div class="card">
+        <h2>1-B. 가상 시나리오 초안 불러오기 및 검토 목록</h2>
+        <div class="btn-row">
+          <button onclick="createScenarioDraft('stock_600')">가용 600 (500개 기준)</button>
+          <button onclick="createScenarioDraft('stock_320')">가용 320 (500개 기준)</button>
+          <button onclick="createScenarioDraft('partial_inbound_50')">부분입고 50 (500개 기준)</button>
+        </div>
+        <div id="draftList"></div>
+      </div>
+
+      <div class="card" id="ceoInboxCard">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+          <h2 style="margin:0;">1-C. 대표 승인 요청함 (&gt;100만원 상신 건)</h2>
+          <span class="badge PENDING_CEO_APPROVAL">대기: <span id="ceoPendingCountBadge">0</span>건</span>
+        </div>
+        <div style="font-size:11.5px;color:var(--muted);margin-bottom:6px;">
+          공개 열람 가능 · 결재(승인/반려) 실행은 서버 인증된 대표(CEO) 세션만 허용됩니다.
+        </div>
+        <div id="ceoRequestList" style="font-size:12px;color:var(--muted);">상신된 대표 승인 요청이 없습니다.</div>
+      </div>
+
+      <div class="card" id="erpExplorerCard">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:4px;margin-bottom:8px;">
+          <h2 style="margin:0;">2-A. 가상 사내 견적대장 · 생산 가계획 (테스트 ERP)</h2>
+          <span class="badge CONFIRMED">견적 <span id="erpQuoteCountBadge">0</span> · 가계획 <span id="erpPlanCountBadge">0</span></span>
+        </div>
+        <div style="font-size:11.5px;color:var(--muted);margin-bottom:6px;">
+          최종 승인 완료 건만 내부 실행 MCP가 Firestore에 확정 등재하며, 생산 가계획은 <strong>미확보 잔량만</strong> 가상 작업일 근거로 반영합니다(창고 입고·고객 납품 확정과 구별).
+        </div>
+        <div class="lookup-row" style="margin-bottom:6px;">
+          <input id="erpQuoteLookupInput" type="text" placeholder="견적번호 조회 (예: QT-...)" />
+          <button id="btnLookupErpQuote" type="button" onclick="openErpQuoteFromInput()">견적번호 열기</button>
+        </div>
+        <div class="lookup-row" style="margin-bottom:6px;">
+          <input id="erpPlanLookupInput" type="text" placeholder="생산 가계획번호 조회 (예: MP-...)" />
+          <button id="btnLookupErpPlan" type="button" onclick="openErpPlanFromInput()">계획번호 열기</button>
+        </div>
+        <input id="erpFilterInput" type="text" value="" placeholder="품목·수량·계획일·상태 즉시 필터 (예: A커넥터, 2026-12-16, CONFIRMED)" oninput="renderErpListsFromOverview()" style="margin-bottom:8px;" />
+        <div id="erpLookupFeedback"></div>
+        <div style="font-size:12px;font-weight:700;margin-bottom:4px;">라인·작업일 잔여 생산능력 및 초과 경고</div>
+        <div id="erpCapacityLedgerBox" style="font-size:11.5px;color:var(--muted);margin-bottom:8px;">불러오는 중...</div>
+        <div style="font-size:12px;font-weight:700;margin-bottom:4px;">확정 사내 견적대장 (QT)</div>
+        <div id="erpQuoteList" style="font-size:12px;color:var(--muted);margin-bottom:8px;">확정된 사내 견적이 없습니다.</div>
+        <div style="font-size:12px;font-weight:700;margin-bottom:4px;">미확보 잔량 생산 가계획 (MP)</div>
+        <div id="erpPlanList" style="font-size:12px;color:var(--muted);">생성된 생산 가계획이 없습니다.</div>
+      </div>
+
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+          <h2 style="margin:0;">2-B. 영속 테스트 수신함 · 접수번호 조회</h2>
+          <span class="badge RECEIPT">수신함 건수: <span id="inboxTotalCountBadge">0</span>건</span>
+        </div>
+        <div class="lookup-row">
+          <input id="receiptLookupInput" type="text" placeholder="접수번호 입력 (예: RCPT-...)" />
+          <button id="btnLookupReceipt" class="primary" onclick="openReceiptFromInput()">접수번호로 수신 견적 열기</button>
+        </div>
+        <div id="receiptLookupFeedback"></div>
+        <div id="inboxReceiptList" style="font-size:12px;color:var(--muted);">아직 테스트 수신함에 발행된 견적이 없습니다.</div>
+      </div>
+
+      <div class="card" id="docIntakeCard">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:4px;margin-bottom:8px;">
+          <h2 style="margin:0;">2-C. 가상 거래문서 접수 MVP (.xlsx · PDF · .hwpx · .hwp 5.x)</h2>
+          <span class="badge INFO">접수 <span id="docIntakeCountBadge">0</span> · PO검토 <span id="poReviewCountBadge">0</span> · 제휴 <span id="partnerReviewCountBadge">0</span></span>
+        </div>
+        <div style="font-size:11.5px;color:var(--muted);margin-bottom:8px;">
+          파일 확장자가 아닌 <strong>원문+위치 근거</strong>로 요청 업무(견적문의 RFQ / 고객 발주서 PO / 협업·제휴 / 복합·누락 보류)를 분류합니다. 업로드는 서버 로그인(OPERATOR/CEO)이 필요하며 발주 확정·계약·납기 약속은 자동 처리하지 않습니다. 공개 목록·로그에는 원문과 비밀을 노출하지 않습니다.
+        </div>
+        <div style="margin-bottom:6px;">
+          <label style="font-size:11.5px;font-weight:700;display:block;margin-bottom:3px;">① 시연용 가상 문서 샘플 선택 (실제 바이너리 생성·파싱)</label>
+          <select id="docSampleSelect" style="width:100%;padding:6px 8px;border:1px solid var(--border);border-radius:6px;font-size:12px;">
+            <option value="">-- 직접 파일 업로드 사용 또는 가상 샘플 선택 --</option>
+          </select>
+        </div>
+        <div style="margin-bottom:6px;">
+          <label style="font-size:11.5px;font-weight:700;display:block;margin-bottom:3px;">② 또는 로컬 가상 거래문서 파일 업로드 (.xlsx / .pdf / .hwpx / .hwp 5.x, 최대 1MB)</label>
+          <input id="docFileInput" type="file" accept=".xlsx,.pdf,.hwpx,.hwp" style="font-size:12px;width:100%;" />
+        </div>
+        <label style="display:flex;align-items:flex-start;gap:6px;font-size:11.5px;margin-bottom:8px;cursor:pointer;">
+          <input id="docSyntheticConfirmChk" type="checkbox" style="width:auto;margin-top:2px;" />
+          <span>본 파일은 실거래 기밀문서가 아닌 <strong>시연용 가상 거래문서</strong>임을 확인합니다(매크로·외부링크 실행 금지).</span>
+        </label>
+        <button id="btnSubmitDocIntake" class="primary" type="button" onclick="submitDocumentIntake()" style="width:100%;margin-bottom:8px;">가상 거래문서 접수·분류 실행 (로그인 필요)</button>
+        <div id="docIntakeFeedback"></div>
+        <div class="lookup-row" style="margin-top:6px;margin-bottom:6px;">
+          <input id="docReceiptLookupInput" type="text" placeholder="문서 접수번호 재조회 (예: DOC-...)" />
+          <button id="btnLookupDocReceipt" type="button" onclick="openDocReceiptFromInput()">접수번호 열기</button>
+        </div>
+        <div style="font-size:12px;font-weight:700;margin-bottom:4px;">거래문서 접수 대장 (공개 요약 · 원문 비노출)</div>
+        <div id="docIntakeList" style="font-size:12px;color:var(--muted);margin-bottom:8px;">접수된 가상 거래문서가 없습니다.</div>
+        <div style="font-size:12px;font-weight:700;margin-bottom:4px;">수주 검토 대기함 (PO vs 참조 견적 차이 · 자동 확정 없음)</div>
+        <div id="poReviewList" style="font-size:12px;color:var(--muted);margin-bottom:8px;">등록된 수주 검토 대기 건이 없습니다.</div>
+        <div style="font-size:12px;font-weight:700;margin-bottom:4px;">협업·제휴 검토함 (목적·협의기한·담당업무)</div>
+        <div id="partnershipReviewList" style="font-size:12px;color:var(--muted);">등록된 협업·제휴 검토 건이 없습니다.</div>
+      </div>
+
+      <div class="card">
+        <h2>3. 실모델 시나리오 호출 비교 요약</h2>
+        <div id="liveComparisonBox" style="font-size:12px;color:var(--muted);">불러오는 중...</div>
+      </div>
+
+      <div class="card">
+        <h2>4. 계약 근거 검색 방식 상태</h2>
+        <div id="searchStatusBox" style="font-size:12px;color:var(--muted);">불러오는 중...</div>
+      </div>
+      <div class="card" id="securityGovernanceCard">
+        <h2>5. 내부 실행 MCP 경계 · 구조화 보안 감사 (Sentinel 구분)</h2>
+        <div id="securityGovernanceBox" style="font-size:12px;color:var(--muted);">불러오는 중...</div>
+      </div>
+    </section>
+
+    <section>
+      <div id="agentRunTracePane"></div>
+      <div id="openedDocIntakePane"></div>
+      <div id="openedErpPane"></div>
+      <div id="openedReceiptPane"></div>
+      <div id="detailPane">
+        <div class="card">좌측 목록에서 검토할 견적 초안을 선택하세요.</div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    let selectedDraftId = null;
+    let currentDetail = null;
+    let currentOverview = null;
+    let openedReceiptRecord = null;
+    let openedErpView = null;
+    let openedDocIntakeView = null;
+    let selectedRunId = null;
+    let openedRunSummary = null;
+    let showPairComparison = false;
+    let runPollTimer = null;
+    let initialUrlHandled = false;
+    const actionFeedbackByDraft = {};
+    const publishHistoryByDraft = {};
+
+    function fmtKrw(n) {
+      return Number(n || 0).toLocaleString('ko-KR') + '원';
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+    }
+
+    function getUrlQueryParam(name) {
+      if (typeof window === 'undefined' || !window.location || !window.location.search) {
+        return null;
+      }
+      try {
+        const params = new URLSearchParams(window.location.search);
+        return params.get(name);
+      } catch {
+        return null;
+      }
+    }
+
+    const skillQty = getUrlQueryParam('skillQty');
+    if (/^[1-9]\d{0,6}$/.test(skillQty || '') && Number(skillQty) <= 1000000) {
+      document.getElementById('customRequestedQtyInput').value = skillQty;
+      document.getElementById('customInquiryFeedback').textContent = '스킬에서 전달된 수량입니다. 가상 품목을 확인하고 희망 납기를 입력하세요.';
+    }
+
+    function stopRunPolling() {
+      if (runPollTimer && typeof clearTimeout === 'function') {
+        clearTimeout(runPollTimer);
+      }
+      runPollTimer = null;
+    }
+
+    function scheduleRunPollingIfRunning() {
+      stopRunPolling();
+      if (
+        openedRunSummary &&
+        openedRunSummary.status === 'RUNNING' &&
+        selectedRunId &&
+        typeof setTimeout === 'function'
+      ) {
+        runPollTimer = setTimeout(async () => {
+          await refreshActiveAgentRun();
+        }, 1500);
+      }
+    }
+
+    async function refreshActiveAgentRun() {
+      if (!selectedRunId) return;
+      const prevStatus = openedRunSummary ? openedRunSummary.status : null;
+      const res = await fetch(`/api/agent-runs/${encodeURIComponent(selectedRunId)}`);
+      if (!res.ok) {
+        stopRunPolling();
+        return;
+      }
+      const data = await res.json();
+      if (data && data.found && data.run) {
+        openedRunSummary = data.run;
+        renderAgentRunTrace();
+        if (prevStatus === 'RUNNING' && data.run.status !== 'RUNNING') {
+          await loadOverview();
+        } else {
+          scheduleRunPollingIfRunning();
+        }
+      }
+    }
+
+    async function openAgentRunById(runId) {
+      if (!runId) return;
+      selectedRunId = runId;
+      const res = await fetch(`/api/agent-runs/${encodeURIComponent(runId)}`);
+      if (!res.ok) {
+        openedRunSummary = {
+          runId,
+          status: 'FAILED',
+          statusLabelKo: '실행 기록 조회 실패',
+          isStoredHistoricalRecord: true,
+          scenarioId: '-',
+          scenarioLabelKo: '조회 실패',
+          inquiryText: '',
+          participatingRoles: [],
+          mcpCalls: [],
+          steps: [],
+          failureReasonKo: `요청한 실행 기록(${runId})을 찾을 수 없습니다.`
+        };
+        renderAgentRunTrace();
+        return;
+      }
+      const data = await res.json();
+      openedRunSummary = data.run;
+      if (typeof window !== 'undefined' && window.history && window.history.replaceState) {
+        try {
+          const nextUrl = new URL(window.location.href);
+          nextUrl.searchParams.set('runId', runId);
+          window.history.replaceState({}, '', nextUrl.toString());
+        } catch {}
+      }
+      renderAgentRunList();
+      renderAgentRunTrace();
+      scheduleRunPollingIfRunning();
+    }
+
+    async function openScenarioLatestRun(scenarioId) {
+      const pair = currentOverview?.agentRuns?.latestComparisonPair || {};
+      const target = pair[scenarioId];
+      if (target && target.runId) {
+        await openAgentRunById(target.runId);
+      }
+    }
+
+    function togglePairComparisonView() {
+      showPairComparison = !showPairComparison;
+      renderAgentRunTrace();
+    }
+
+    async function jumpToLinkedDraft(draftId) {
+      if (!draftId) return;
+      selectedDraftId = draftId;
+      await loadOverview();
+      if (typeof window !== 'undefined' && document.getElementById('detailPane')?.scrollIntoView) {
+        document.getElementById('detailPane').scrollIntoView({ behavior: 'smooth' });
+      }
+    }
+
+    function renderAgentRunList() {
+      const listEl = document.getElementById('agentRunList');
+      if (!listEl) return;
+      const runs = currentOverview?.agentRuns?.runs || [];
+      if (runs.length === 0) {
+        listEl.innerHTML =
+          '저장된 공개 실행 기록이 아직 없습니다. 발표자 PC에서 <code>npm run demo:live</code> 실행 시 즉시 표시됩니다.';
+        return;
+      }
+      listEl.innerHTML = runs.slice(0, 6).map(r => {
+        const activeCls = r.runId === selectedRunId ? ' active' : '';
+        const modeText =
+          r.status === 'RUNNING'
+            ? '실행 중'
+            : r.status === 'COMPLETED'
+              ? '저장된 완료 기록'
+              : '실패 기록';
+        const customTag = r.isCustomInquiry || (r.requestedQty && r.requestedQty !== 500)
+          ? ` · 요청 ${r.requestedQty}개(${escapeHtml(r.requestedDeliveryDate || '-')})`
+          : '';
+        return `
+          <div class="run-item${activeCls}" onclick="openAgentRunById('${escapeHtml(r.runId)}')">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+              <strong>${escapeHtml(r.scenarioId)}${customTag}</strong>
+              <span class="badge ${escapeHtml(r.status)}">${escapeHtml(modeText)}</span>
+            </div>
+            <div style="font-size:11.5px;color:#334155;margin-top:3px;">
+              모델 ${r.modelCallCount}회 · MCP ${r.mcpCallCount}회 · 입고조회=${r.decisionSummary?.inboundLookupPerformed ? '수행' : '생략'}
+            </div>
+            ${r.inquiryId ? `<div class="mono" style="color:#1e40af;font-size:11px;margin-top:2px;">요청ID=${escapeHtml(r.inquiryId)}</div>` : ''}
+            <div class="mono" style="color:#64748b;font-size:11px;margin-top:2px;">${escapeHtml(r.runId)}</div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderPairComparisonTableHtml() {
+      if (!showPairComparison) return '';
+      const pair = currentOverview?.agentRuns?.latestComparisonPair || {};
+      const r600 = pair.stock_600;
+      const r320 = pair.stock_320;
+      if (!r600 && !r320) {
+        return '<div class="alert info">비교할 저장된 600 / 320 실행 기록이 아직 없습니다.</div>';
+      }
+      const cell = (r, fn) => (r ? fn(r) : '<span style="color:#94a3b8;">기록 없음</span>');
+      return `
+        <div id="pairComparisonBox" style="margin-top:12px;padding:10px;background:#f8fafc;border:1px solid var(--border);border-radius:8px;">
+          <div style="font-size:13px;font-weight:700;margin-bottom:6px;">동일 A커넥터 500개 문의 · 가용재고 600 vs 320 실제 실행 비교</div>
+          <table>
+            <thead>
+              <tr>
+                <th>비교 항목</th>
+                <th>가용재고 600개 (충분 조건)</th>
+                <th>가용재고 320개 (부족 조건)</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>실행 ID (상태)</td>
+                <td class="mono">${cell(r600, r => `<a href="?runId=${encodeURIComponent(r.runId)}" onclick="openAgentRunById('${escapeHtml(r.runId)}');return false;">${escapeHtml(r.runId)}</a> (${escapeHtml(r.statusLabelKo)})`)}</td>
+                <td class="mono">${cell(r320, r => `<a href="?runId=${encodeURIComponent(r.runId)}" onclick="openAgentRunById('${escapeHtml(r.runId)}');return false;">${escapeHtml(r.runId)}</a> (${escapeHtml(r.statusLabelKo)})`)}</td>
+              </tr>
+              <tr>
+                <td>MCP 호출 순서</td>
+                <td>${cell(r600, r => escapeHtml((r.mcpToolSequence || []).join(' → ')))}</td>
+                <td>${cell(r320, r => escapeHtml((r.mcpToolSequence || []).join(' → ')))}</td>
+              </tr>
+              <tr>
+                <td>창고 입고 일정 조회</td>
+                <td>${cell(r600, r => `<strong>${r.decisionSummary?.inboundLookupPerformed ? '수행' : '생략됨 (get_inbound_schedule 미호출)'}</strong>`)}</td>
+                <td>${cell(r320, r => `<strong>${r.decisionSummary?.inboundLookupPerformed ? '자발적 추가 조회 수행 (2026-12-14 · 180개)' : '생략'}</strong>`)}</td>
+              </tr>
+              <tr>
+                <td>수량 및 납기 결론</td>
+                <td>${cell(r600, r => `${escapeHtml(r.decisionSummary?.allocationKo || '')}<br/><span style="color:#475569;">${escapeHtml(r.decisionSummary?.deliveryNoticeKo || '')}</span>`)}</td>
+                <td>${cell(r320, r => `${escapeHtml(r.decisionSummary?.allocationKo || '')}<br/><span style="color:#475569;">${escapeHtml(r.decisionSummary?.deliveryNoticeKo || '')}</span>`)}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      `;
+    }
+
+    function renderAgentRunTrace() {
+      const pane = document.getElementById('agentRunTracePane');
+      if (!pane) return;
+      if (!openedRunSummary) {
+        pane.innerHTML = showPairComparison
+          ? `<div class="card trace-viewer-card">${renderPairComparisonTableHtml()}</div>`
+          : '';
+        return;
+      }
+
+      const r = openedRunSummary;
+      const roleBadgesHtml = (r.participatingRoles || []).map(role => {
+        const stateKo =
+          role.status === 'completed'
+            ? '완료'
+            : role.status === 'active'
+              ? '실행 중'
+              : role.status === 'skipped'
+                ? '생략'
+                : '대기';
+        return `<span class="role-pill ${escapeHtml(role.status)}">${escapeHtml(role.roleLabelKo)}: ${stateKo}</span>`;
+      }).join(' ');
+
+      const mcpRowsHtml = (r.mcpCalls || []).map(m => `
+        <tr>
+          <td>${m.order}</td>
+          <td>${escapeHtml(m.callerLabelKo)}</td>
+          <td><strong>${escapeHtml(m.toolLabelKo)}</strong></td>
+          <td>${escapeHtml(m.resultSummaryKo)}</td>
+        </tr>
+      `).join('');
+
+      const inboundSkippedRow =
+        r.scenarioId === 'stock_600' &&
+        !(r.mcpCalls || []).some(m => m.toolName === 'get_inbound_schedule') &&
+        r.status === 'COMPLETED'
+          ? `
+            <tr style="background:#f0fdf4;">
+              <td>-</td>
+              <td>수급 에이전트</td>
+              <td><strong>창고 입고 일정 조회 (get_inbound_schedule)</strong></td>
+              <td><strong>호출 생략 확인됨</strong> — 가용재고 600개로 요청 500개 전량 대응 가능하여 입고 조회를 수행하지 않음</td>
+            </tr>
+          `
+          : '';
+
+      const stepsHtml = (r.steps || []).map(s => `
+        <div class="step-row">
+          <div>
+            <strong>[${s.stepNo}] ${escapeHtml(s.titleKo)}</strong>
+            <span class="mono" style="color:#64748b;margin-left:6px;">${escapeHtml(s.at)}</span>
+          </div>
+          <div style="color:#334155;margin-top:2px;">${escapeHtml(s.detailKo)}</div>
+        </div>
+      `).join('');
+
+      const recordTypeNotice =
+        r.status === 'RUNNING'
+          ? `<div class="alert info" id="agentRunStatusBanner"><strong>실시간 실행 진행 중:</strong> 발표자 실행기에서 전달되는 역할 위임·도구 조회 결과를 1.5초 간격으로 누적 표시합니다.</div>`
+          : r.status === 'COMPLETED'
+            ? `<div class="alert ok" id="agentRunStatusBanner"><strong>저장된 완료 기록:</strong> 이 화면은 이미 종료·검증되어 전용 저장소에 보관된 실행 기록입니다(페이지 열람 시 유료 모델 재호출 없음 · 시작 ${escapeHtml(r.startedAt)} · 완료 ${escapeHtml(r.completedAt)}).</div>`
+            : `<div class="alert err" id="agentRunStatusBanner"><strong>실행 실패 기록:</strong> ${escapeHtml(r.failureReasonKo || '실행 중 오류로 종료되었습니다.')}</div>`;
+
+      const shareHref = `?runId=${encodeURIComponent(r.runId)}`;
+
+      pane.innerHTML = `
+        <div class="card trace-viewer-card" id="agentRunTraceCard">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+            <h2>실제 ADK·MCP 에이전트 행동 관찰 · ${escapeHtml(r.scenarioLabelKo || r.scenarioId)}</h2>
+            <span class="badge ${escapeHtml(r.status)}" id="agentRunStatusBadge">${escapeHtml(r.statusLabelKo)}</span>
+          </div>
+          <div class="mono" style="color:#475569;margin-bottom:6px;">
+            runId=<strong id="observedRunIdText">${escapeHtml(r.runId)}</strong> · 열람 링크: <a href="${shareHref}">${shareHref}</a> · 모델 호출 ${r.modelCallCount ?? 0}회 · MCP 조회 ${r.mcpCallCount ?? 0}회
+          </div>
+          ${recordTypeNotice}
+
+          <div style="margin-top:10px;font-size:13px;padding:8px 10px;background:#f8fafc;border:1px solid var(--border);border-radius:6px;">
+            <strong>접수된 고객 문의${r.inquiryId ? ` (요청 원본 ID: <span class="mono" id="observedInquiryIdText">${escapeHtml(r.inquiryId)}</span> · 수량 ${r.requestedQty ?? '-'}개 · 희망납기 ${escapeHtml(r.requestedDeliveryDate || '-')})` : ''}:</strong> ${escapeHtml(r.inquiryText)}
+          </div>
+
+          <div style="margin-top:10px;display:flex;flex-wrap:wrap;gap:6px;" id="agentRolePillsBox">
+            ${roleBadgesHtml}
+          </div>
+
+          ${r.decisionSummary ? `
+            <table>
+              <thead><tr><th style="width:160px;">관찰 항목</th><th>실제 에이전트 도구 판단 및 검증 요약</th></tr></thead>
+              <tbody>
+                <tr><td><strong>입고 조회 분기</strong></td><td id="observedInboundDecisionText"><strong>${escapeHtml(r.decisionSummary.inboundDecisionKo)}</strong></td></tr>
+                <tr><td><strong>수량 배정</strong></td><td>${escapeHtml(r.decisionSummary.allocationKo)}</td></tr>
+                <tr><td><strong>납기 구분</strong></td><td>${escapeHtml(r.decisionSummary.deliveryNoticeKo)}</td></tr>
+                <tr><td><strong>단가·계약 근거</strong></td><td>${escapeHtml(r.decisionSummary.pricingAndContractKo)}</td></tr>
+              </tbody>
+            </table>
+          ` : ''}
+
+          <div style="margin-top:10px;font-size:13px;font-weight:700;">실제 MCP 도구 호출 및 조회 결과</div>
+          <table>
+            <thead><tr><th style="width:48px;">순서</th><th style="width:120px;">호출 역할</th><th style="width:240px;">MCP 도구</th><th>조회 결과 요약</th></tr></thead>
+            <tbody id="observedMcpTableBody">
+              ${mcpRowsHtml || '<tr><td colspan="4" style="color:#64748b;">아직 수신된 MCP 도구 조회 결과가 없습니다.</td></tr>'}
+              ${inboundSkippedRow}
+            </tbody>
+          </table>
+
+          <div style="margin-top:10px;font-size:13px;font-weight:700;">단계별 누적 실행 타임라인 (${(r.steps || []).length}단계)</div>
+          <div class="step-list" id="observedStepsList">${stepsHtml}</div>
+
+          ${r.status === 'COMPLETED' && r.linkedDraftId ? `
+            <div style="margin-top:12px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;padding:10px 12px;background:#eff6ff;border:1px solid #93c5fd;border-radius:8px;">
+              <div style="font-size:13px;color:#1e3a8a;">
+                <strong>다음 단계 동선:</strong> 이 실행 결과로 서버 검산을 통과한 견적 초안(<span class="mono">${escapeHtml(r.linkedDraftId)}</span>)이 준비되었습니다.
+              </div>
+              <button id="btnJumpToLinkedDraft" class="primary" onclick="jumpToLinkedDraft('${escapeHtml(r.linkedDraftId)}')">
+                승인할 견적 초안으로 이동 (${escapeHtml(r.linkedDraftId)}) →
+              </button>
+            </div>
+          ` : ''}
+
+          ${renderPairComparisonTableHtml()}
+        </div>
+      `;
+    }
+
+    function renderAuthSessionBox() {
+      const box = document.getElementById('currentAuthStatusBox');
+      const formBox = document.getElementById('demoLoginFormBox');
+      if (!box) return;
+      const auth = currentOverview?.auth;
+      if (auth?.authenticated && auth?.user) {
+        box.innerHTML = `
+          <div class="alert ok" style="margin-top:0;">
+            <div><strong>서버 인증 세션 활성:</strong> ${escapeHtml(auth.user.displayName)} (<span class="mono">${escapeHtml(auth.user.userId)}</span>)</div>
+            <div>인증 역할: <strong id="authenticatedRoleText">${escapeHtml(auth.user.role)}</strong> · 만료: <span class="mono">${escapeHtml(auth.user.expiresAt)}</span></div>
+            <div style="margin-top:6px;">
+              <button id="btnDemoLogout" type="button" onclick="submitDemoLogout()">로그아웃 (공개 열람 모드로 전환)</button>
+            </div>
+          </div>
+        `;
+        if (formBox && formBox.style) formBox.style.display = 'none';
+      } else {
+        box.innerHTML = `
+          <div class="alert info" style="margin-top:0;" id="publicViewerAuthBanner">
+            <strong>현재 상태: 공개 열람 모드 (미인증)</strong> — 모든 승인 대기 현황·대표 승인 요청함·사내 견적대장·생산 가계획·감사 이력을 열람할 수 있으며, 승인·반려·사내 반영은 아래 서버 신원 로그인 후에만 실행됩니다.
+          </div>
+        `;
+        if (formBox && formBox.style) formBox.style.display = '';
+      }
+    }
+
+    async function submitDemoLogin() {
+      const roleEl = document.getElementById('demoLoginRoleSelect');
+      const codeEl = document.getElementById('demoAccessCodeInput');
+      const fbEl = document.getElementById('authActionFeedback');
+      const role = roleEl ? roleEl.value : 'OPERATOR';
+      const accessCode = codeEl ? codeEl.value : '';
+      const res = await fetch('/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ role, accessCode })
+      });
+      const data = await res.json();
+      if (codeEl) codeEl.value = '';
+      if (!res.ok || !data.loggedIn) {
+        if (fbEl) {
+          fbEl.innerHTML = `<div class="alert err" id="authLoginErrorAlert">로그인 차단(${escapeHtml(data.code || res.status)}): ${escapeHtml(data.error || '인증 실패')}</div>`;
+        }
+        await loadOverview();
+        return;
+      }
+      if (fbEl) {
+        fbEl.innerHTML = `<div class="alert ok" id="authLoginSuccessAlert">서버 서명 HttpOnly 세션 발급 완료: <strong>${escapeHtml(data.session?.user?.role)}</strong> (${escapeHtml(data.session?.user?.userId)})</div>`;
+      }
+      await loadOverview();
+    }
+
+    async function submitDemoLogout() {
+      const fbEl = document.getElementById('authActionFeedback');
+      await fetch('/api/auth/logout', { method: 'POST' });
+      if (fbEl) {
+        fbEl.innerHTML = '<div class="alert info">세션이 종료되어 공개 열람 모드로 전환되었습니다.</div>';
+      }
+      await loadOverview();
+    }
+
+    function renderCeoInboxList() {
+      const badgeEl = document.getElementById('ceoPendingCountBadge');
+      const listEl = document.getElementById('ceoRequestList');
+      const inbox = currentOverview?.ceoApprovalInbox;
+      if (badgeEl) badgeEl.textContent = String(inbox?.pendingCount ?? 0);
+      if (!listEl) return;
+      const reqs = inbox?.requests || [];
+      if (reqs.length === 0) {
+        listEl.innerHTML = '상신된 대표 승인 요청이 없습니다.';
+        return;
+      }
+      listEl.innerHTML = reqs.slice(0, 10).map(r => `
+        <div class="draft-item${r.draftId === selectedDraftId ? ' active' : ''}" onclick="jumpToLinkedDraft('${escapeHtml(r.draftId)}')">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:4px;flex-wrap:wrap;">
+            <strong class="mono">${escapeHtml(r.requestId)}</strong>
+            <span class="badge ${escapeHtml(r.status)}">${escapeHtml(r.status)}</span>
+          </div>
+          <div style="font-size:12px;color:#334155;margin-top:3px;">
+            ${escapeHtml(r.itemName)} ${r.requestedQty}개 · 서버검산 세전 <strong>${fmtKrw(r.serverVerifiedTotalPreTaxKrw)}</strong>
+          </div>
+          <div class="mono" style="font-size:11px;color:#64748b;margin-top:2px;">
+            상신=${escapeHtml(r.escalatedByUserId)} · draft=${escapeHtml(r.draftId)}
+            ${r.ceoDecision ? ` · 대표결정=${escapeHtml(r.ceoDecision)}(${escapeHtml(r.ceoDecisionNote || '')})` : ''}
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function renderErpListsFromOverview() {
+      const qCountEl = document.getElementById('erpQuoteCountBadge');
+      const pCountEl = document.getElementById('erpPlanCountBadge');
+      const capEl = document.getElementById('erpCapacityLedgerBox');
+      const qListEl = document.getElementById('erpQuoteList');
+      const pListEl = document.getElementById('erpPlanList');
+      const filterTxt = String(document.getElementById('erpFilterInput')?.value || '').trim().toLowerCase();
+
+      const allQuotes = currentOverview?.erpQuoteLedger?.quotes || [];
+      const allPlans = currentOverview?.erpProductionPlans?.plans || [];
+      const capLedger = currentOverview?.erpProductionPlans?.capacityLedger || null;
+      if (qCountEl) qCountEl.textContent = String(currentOverview?.erpQuoteLedger?.totalCount ?? allQuotes.length);
+      if (pCountEl) pCountEl.textContent = String(currentOverview?.erpProductionPlans?.totalCount ?? allPlans.length);
+
+      if (capEl) {
+        if (!capLedger || !(capLedger.slots || []).length) {
+          capEl.innerHTML = '등록된 생산능력 작업일 기준이 없습니다.';
+        } else {
+          const warnHtml = capLedger.hasOverCapacityWarning
+            ? `<div class="alert err" id="erpOverCapacityWarningBanner" style="margin-bottom:6px;"><strong>⚠ ${escapeHtml(capLedger.overCapacityNoticeKo)}</strong></div>`
+            : '';
+          const rowsHtml = capLedger.slots.map(s => `
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:4px;padding:4px 6px;border:1px solid ${s.overAllocatedQty > 0 ? '#fca5a5' : 'var(--border)'};background:${s.overAllocatedQty > 0 ? '#fef2f2' : '#f8fafc'};border-radius:6px;margin-bottom:4px;">
+              <div>
+                <strong class="mono">${escapeHtml(s.lineCode)} · ${escapeHtml(s.workDate)}</strong>
+                <div style="font-size:11px;color:#475569;">누적 <strong>${s.committedQty}</strong> / 한도 ${s.dailyPlannableQty}개 · 잔여 <strong>${s.remainingPlannableQty}개</strong></div>
+              </div>
+              <span class="badge ${s.overAllocatedQty > 0 ? 'VALIDATION_REJECTED' : s.remainingPlannableQty === 0 ? 'PENDING_CEO_APPROVAL' : 'APPROVED'}">
+                ${s.overAllocatedQty > 0 ? `한도 초과(${s.overAllocatedQty}개) · 확인 필요` : s.remainingPlannableQty === 0 ? '정원 마감' : `잔여 ${s.remainingPlannableQty}개`}
+              </span>
+            </div>
+          `).join('');
+          capEl.innerHTML = warnHtml + rowsHtml;
+        }
+      }
+
+      const quotes = filterTxt
+        ? allQuotes.filter(q => JSON.stringify(q).toLowerCase().includes(filterTxt))
+        : allQuotes;
+      const plans = filterTxt
+        ? allPlans.filter(p => JSON.stringify(p).toLowerCase().includes(filterTxt))
+        : allPlans;
+
+      if (qListEl) {
+        if (quotes.length === 0) {
+          qListEl.innerHTML = '확정 등재된 사내 견적이 없습니다(최종 승인 후 반영).';
+        } else {
+          qListEl.innerHTML = quotes.slice(0, 10).map(q => `
+            <div class="receipt-item" onclick="openErpQuoteByNumber('${escapeHtml(q.quoteNumber)}')">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:4px;">
+                <strong class="mono" style="color:var(--primary);">${escapeHtml(q.quoteNumber)}</strong>
+                <span class="badge ${escapeHtml(q.quoteStatus)}">${escapeHtml(q.quoteStatus)}</span>
+              </div>
+              <div style="font-size:12px;color:#334155;margin-top:2px;">
+                ${escapeHtml(q.item?.itemName)} ${q.quantityBreakdown?.requestedQty}개 · 세전 ${fmtKrw(q.pricing?.totalSupplyAmountPreTaxKrw)}
+              </div>
+              <div class="mono" style="font-size:11px;color:#64748b;margin-top:2px;">
+                가계획=${escapeHtml(q.linkedPlanNumber || '해당없음(0개)')} · 수신=${escapeHtml(q.linkedReceiptNumber)}
+              </div>
+            </div>
+          `).join('');
+        }
+      }
+
+      if (pListEl) {
+        if (plans.length === 0) {
+          pListEl.innerHTML = '생성된 생산 가계획이 없습니다(미확보 잔량 발생 시에만 생성).';
+        } else {
+          pListEl.innerHTML = plans.slice(0, 10).map(p => `
+            <div class="receipt-item" onclick="openErpPlanByNumber('${escapeHtml(p.planNumber)}')">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:4px;">
+                <strong class="mono" style="color:#7c3aed;">${escapeHtml(p.planNumber)}</strong>
+                <span class="badge ${escapeHtml(p.planStatus)}">${escapeHtml(p.planStatus)}</span>
+              </div>
+              <div style="font-size:12px;color:#334155;margin-top:2px;">
+                ${escapeHtml(p.itemName)} 미확보 <strong>${p.targetUnbackedShortageQty}개</strong> → 가계획 <strong>${p.tentativePlannedQty}개</strong>${p.undecidedShortageQty > 0 ? ` (미정 ${p.undecidedShortageQty}개)` : ''}
+              </div>
+              <div class="mono" style="font-size:11px;color:#64748b;margin-top:2px;">
+                계획작업일=${escapeHtml(p.plannedWorkDateRange || '미정(확인필요)')} · 연결견적=${escapeHtml(p.quoteNumber)}
+              </div>
+              ${p.capacityHealth?.hasOverCapacitySlot ? `<div style="font-size:11px;color:#b91c1c;font-weight:700;margin-top:2px;">⚠ ${escapeHtml(p.capacityHealth.capacityHealthLabelKo)}</div>` : ''}
+            </div>
+          `).join('');
+        }
+      }
+    }
+
+    function closeOpenedErpRecord() {
+      openedErpView = null;
+      renderOpenedErpRecord();
+    }
+
+    async function openErpQuoteFromInput() {
+      const num = (document.getElementById('erpQuoteLookupInput')?.value || '').trim();
+      await openErpQuoteByNumber(num);
+    }
+
+    async function openErpPlanFromInput() {
+      const num = (document.getElementById('erpPlanLookupInput')?.value || '').trim();
+      await openErpPlanByNumber(num);
+    }
+
+    async function openErpQuoteByNumber(quoteNumber) {
+      const fbEl = document.getElementById('erpLookupFeedback');
+      if (!quoteNumber) {
+        if (fbEl) fbEl.innerHTML = '<div class="alert err">조회할 견적번호(QT-...)를 입력하세요.</div>';
+        return;
+      }
+      const inp = document.getElementById('erpQuoteLookupInput');
+      if (inp) inp.value = quoteNumber;
+      const res = await fetch(`/api/erp/quotes/${encodeURIComponent(quoteNumber)}`);
+      const data = await res.json();
+      if (!res.ok || !data.found) {
+        openedErpView = null;
+        if (fbEl) fbEl.innerHTML = `<div class="alert err">견적번호 조회 실패(${escapeHtml(data.code || res.status)}): ${escapeHtml(data.error || '없음')}</div>`;
+        renderOpenedErpRecord();
+        return;
+      }
+      openedErpView = { kind: 'quote', quote: data.quote, linkedProductionPlan: data.linkedProductionPlan || null };
+      if (fbEl) fbEl.innerHTML = `<div class="alert ok">사내 확정 견적 <span class="mono">${escapeHtml(quoteNumber)}</span> 조회 완료.</div>`;
+      renderOpenedErpRecord();
+    }
+
+    async function openErpPlanByNumber(planNumber) {
+      const fbEl = document.getElementById('erpLookupFeedback');
+      if (!planNumber) {
+        if (fbEl) fbEl.innerHTML = '<div class="alert err">조회할 생산 가계획번호(MP-...)를 입력하세요.</div>';
+        return;
+      }
+      const inp = document.getElementById('erpPlanLookupInput');
+      if (inp) inp.value = planNumber;
+      const res = await fetch(`/api/erp/production-plans/${encodeURIComponent(planNumber)}`);
+      const data = await res.json();
+      if (!res.ok || !data.found) {
+        openedErpView = null;
+        if (fbEl) fbEl.innerHTML = `<div class="alert err">계획번호 조회 실패(${escapeHtml(data.code || res.status)}): ${escapeHtml(data.error || '없음')}</div>`;
+        renderOpenedErpRecord();
+        return;
+      }
+      openedErpView = { kind: 'plan', plan: data.plan };
+      if (fbEl) fbEl.innerHTML = `<div class="alert ok">사내 생산 가계획 <span class="mono">${escapeHtml(planNumber)}</span> 조회 완료.</div>`;
+      renderOpenedErpRecord();
+    }
+
+    function renderOpenedErpRecord() {
+      const pane = document.getElementById('openedErpPane');
+      if (!pane) return;
+      if (!openedErpView) {
+        pane.innerHTML = '';
+        return;
+      }
+      if (openedErpView.kind === 'quote') {
+        const q = openedErpView.quote;
+        const lp = openedErpView.linkedProductionPlan;
+        pane.innerHTML = `
+          <div class="card trace-viewer-card" id="openedErpQuoteCard">
+            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+              <h2>사내 견적대장 확정 원부 · <span class="mono" id="openedErpQuoteNumberText">${escapeHtml(q.quoteNumber)}</span></h2>
+              <div style="display:flex;gap:6px;align-items:center;">
+                <span class="badge CONFIRMED">${escapeHtml(q.quoteStatusLabelKo || q.quoteStatus)}</span>
+                <button type="button" onclick="closeOpenedErpRecord()">닫기</button>
+              </div>
+            </div>
+            <div style="font-size:13px;margin-bottom:6px;">
+              거래처: <strong>${escapeHtml(q.customer?.customerLabel)}</strong> · 품목: <strong>${escapeHtml(q.item?.itemName)}</strong> (${escapeHtml(q.item?.itemCode)}) ·
+              확정 수량: <strong>${q.quantityBreakdown?.requestedQty}개</strong> (재고 ${q.quantityBreakdown?.currentAvailableAllocatedQty} + 입고 ${q.quantityBreakdown?.scheduledInboundAllocatedQty} + 미확보 ${q.quantityBreakdown?.unbackedShortageQty}) ·
+              세전 총액: <strong>${fmtKrw(q.pricing?.totalSupplyAmountPreTaxKrw)}</strong>
+            </div>
+            <div class="mono" style="font-size:12px;color:#334155;margin-bottom:6px;">
+              결재구분=${escapeHtml(q.approvalChain?.approvalTier)} | 담당자=${escapeHtml(q.approvalChain?.operatorUserId)} | 대표=${escapeHtml(q.approvalChain?.ceoUserId || '전결생략(≤100만원)')}<br/>
+              연결 생산가계획=<strong id="openedQuoteLinkedPlanText">${escapeHtml(q.linkedPlanNumber || '없음(미확보잔량 0개)')}</strong> | 연결 수신함번호=<strong>${escapeHtml(q.linkedReceiptNumber)}</strong> | 실행경로=${escapeHtml(q.executionBoundary?.mcpServer)}:${escapeHtml(q.executionBoundary?.toolName)}
+            </div>
+            ${lp ? `<div class="alert info">연결된 미확보 잔량 생산 가계획(<span class="mono">${escapeHtml(lp.planNumber)}</span>): 미확보 <strong>${lp.targetUnbackedShortageQty}개</strong> → 가계획 <strong>${lp.tentativePlannedQty}개</strong> · 작업일 <strong>${escapeHtml(lp.plannedWorkDateRange || '미정')}</strong> (${escapeHtml(lp.planStatusLabelKo)})</div>` : ''}
+          </div>
+        `;
+        return;
+      }
+
+      const p = openedErpView.plan;
+      const wdRows = (p.workdayAllocations || []).map(w => `
+        <tr>
+          <td>${escapeHtml(w.workDate)}</td>
+          <td>${escapeHtml(w.lineCode)}</td>
+          <td>${w.dailyPlannableQty}개</td>
+          <td><strong>${w.tentativePlannedQty}개</strong></td>
+        </tr>
+      `).join('');
+      pane.innerHTML = `
+        <div class="card trace-viewer-card" id="openedErpPlanCard">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+            <h2>사내 생산 가계획(Tentative Plan) 상세 · <span class="mono" id="openedErpPlanNumberText">${escapeHtml(p.planNumber)}</span></h2>
+            <div style="display:flex;gap:6px;align-items:center;">
+              <span class="badge ${escapeHtml(p.planStatus)}">${escapeHtml(p.planStatus)}</span>
+              <button type="button" onclick="closeOpenedErpRecord()">닫기</button>
+            </div>
+          </div>
+          <div style="font-size:13px;margin-bottom:6px;">
+            연결 확정 견적번호: <strong class="mono">${escapeHtml(p.quoteNumber)}</strong> · 품목: <strong>${escapeHtml(p.itemName)}</strong> (${escapeHtml(p.itemCode)}) ·
+            전체 요청 ${p.requestedQty}개 중 <strong>오직 미확보 부족 잔량 ${p.targetUnbackedShortageQty}개만 가계획 반영</strong> (가계획 반영 <strong>${p.tentativePlannedQty}개</strong> / 미정·확인필요 <strong>${p.undecidedShortageQty}개</strong>)
+          </div>
+          <div class="alert info" style="margin-bottom:8px;">
+            <strong>일정 구분 원칙:</strong> 사내 생산 가계획 작업일(<strong>${escapeHtml(p.plannedWorkDateRange || '근거 없음 · 미정')}</strong>) ≠ 당사 창고 입고 예정일(<strong>${escapeHtml((p.distinctionGuard?.warehouseInboundDates || []).join(', ') || '해당없음')}</strong>) ≠ 고객 도착 납품 확정일(<strong>null · 미확정</strong>)
+          </div>
+          <table>
+            <thead><tr><th>가상 작업일</th><th>라인</th><th>일일 계획 가능 수량</th><th>본 건 가계획 배정 수량</th></tr></thead>
+            <tbody>${wdRows || '<tr><td colspan="4">등록된 작업일·생산능력 근거 없음 → 전량 미정(생산능력 확인 필요)</td></tr>'}</tbody>
+          </table>
+        </div>
+      `;
+    }
+
+    function renderSecurityGovernanceBox() {
+      const box = document.getElementById('securityGovernanceBox');
+      if (!box) return;
+      const gov = currentOverview?.securityAndGovernance;
+      const events = currentOverview?.securityAuditLogs?.events || [];
+      if (!gov) {
+        box.textContent = '보안 감사 정보 없음';
+        return;
+      }
+      const evHtml = events.slice(0, 8).map(ev => `
+        <div style="padding:4px 0;border-bottom:1px dashed #e2e8f0;font-size:11.5px;">
+          <strong>[${escapeHtml(ev.outcome)}]</strong> ${escapeHtml(ev.eventType)}
+          <span class="mono" style="color:#64748b;">(${escapeHtml(ev.actorRole || 'ANON')}:${escapeHtml(ev.actorUserId || '-')}${ev.draftId ? ` · ${escapeHtml(ev.draftId)}` : ''})</span>
+        </div>
+      `).join('');
+      box.innerHTML = `
+        <div><strong>에이전트 읽기 MCP (${escapeHtml(gov.mcpBoundary?.agentReadOnlyMcp?.module)}):</strong> 승인·ERP 쓰기 권한 없음(false)</div>
+        <div style="margin-top:3px;"><strong>서버 내부 전용 실행 MCP (${escapeHtml(gov.mcpBoundary?.serverInternalExecutionMcp?.module)}):</strong> 최종 승인 검증 후 서버 내부 호출 전용</div>
+        <div style="margin-top:3px;"><strong>상용 Microsoft Sentinel / 외부 SIEM 실연동:</strong> <strong id="sentinelConnectedStatusText">${gov.commercialSentinelConnected ? '연동됨' : '미연동 (false · 임의 가정 안 함)'}</strong></div>
+        <div style="margin-top:3px;"><strong>영속 구조화 보안·결재 감사 기록:</strong> <strong>활성화 (${escapeHtml(gov.structuredSecurityAuditBackend)}) · 누적 ${currentOverview?.securityAuditLogs?.totalCount ?? events.length}건</strong></div>
+        <div style="margin-top:8px;max-height:160px;overflow-y:auto;background:#f8fafc;border:1px solid var(--border);border-radius:6px;padding:6px 8px;" id="securityAuditEventsList">
+          ${evHtml || '기록된 보안·결재 감사 이벤트가 없습니다.'}
+        </div>
+      `;
+    }
+
+    function renderDocIntakeSection() {
+      const docState = currentOverview?.documentIntake || {};
+      const records = docState.records || [];
+      const poReviews = docState.poOrderReviews || [];
+      const partnerReviews = docState.partnershipReviews || [];
+      const samples = docState.sampleCatalog || [];
+
+      const dcBadge = document.getElementById('docIntakeCountBadge');
+      const poBadge = document.getElementById('poReviewCountBadge');
+      const prBadge = document.getElementById('partnerReviewCountBadge');
+      if (dcBadge) dcBadge.textContent = String(records.length);
+      if (poBadge) poBadge.textContent = String(poReviews.length);
+      if (prBadge) prBadge.textContent = String(partnerReviews.length);
+
+      const sel = document.getElementById('docSampleSelect');
+      if (sel && samples.length > 0 && (!sel.options || sel.options.length <= 1)) {
+        const curVal = sel.value || '';
+        sel.innerHTML =
+          '<option value="">-- 직접 파일 업로드 사용 또는 가상 샘플 선택 --</option>' +
+          samples
+            .map(s => `<option value="${escapeHtml(s.sampleId)}">${escapeHtml(s.titleKo)}</option>`)
+            .join('');
+        if (curVal) sel.value = curVal;
+      }
+
+      const listEl = document.getElementById('docIntakeList');
+      if (listEl) {
+        if (records.length === 0) {
+          listEl.innerHTML = '접수된 가상 거래문서가 없습니다.';
+        } else {
+          listEl.innerHTML = records.slice(0, 12).map(r => `
+            <div class="receipt-item" onclick="openDocReceiptByNumber('${escapeHtml(r.intakeReceiptNumber)}')">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:4px;flex-wrap:wrap;">
+                <strong class="mono" style="color:var(--primary);">${escapeHtml(r.intakeReceiptNumber)}</strong>
+                <span class="badge ${r.majorWritesHeld ? 'VALIDATION_REJECTED' : 'APPROVED'}">${escapeHtml(r.taskCategory)}</span>
+              </div>
+              <div style="font-size:11.5px;color:#334155;margin-top:2px;">
+                형식: <strong>${escapeHtml(r.format?.labelKo || r.format?.formatCode || '-')}</strong> ·
+                ${r.liveModelUsed ? '<span class="badge PROVENANCE_LIVE">실모델 ADK</span>' : '<span class="badge PROVENANCE_RULE">서버 오프라인 검산</span>'}
+              </div>
+              <div class="mono" style="font-size:11px;color:#64748b;margin-top:2px;">
+                연결=${escapeHtml(r.linkedTargetId || '보류(쓰기없음)')} · 위치근거=${escapeHtml((r.locationCoordinatesOnly || []).slice(0, 3).map(x => x.locationLabel).join(', ') || '미추출')}
+              </div>
+            </div>
+          `).join('');
+        }
+      }
+
+      const poEl = document.getElementById('poReviewList');
+      if (poEl) {
+        if (poReviews.length === 0) {
+          poEl.innerHTML = '등록된 수주 검토 대기 건이 없습니다.';
+        } else {
+          poEl.innerHTML = poReviews.slice(0, 10).map(p => `
+            <div class="receipt-item" onclick="openDocReceiptByNumber('${escapeHtml(p.intakeReceiptNumber)}')">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:4px;">
+                <strong class="mono" style="color:#b45309;">${escapeHtml(p.poReviewId)}</strong>
+                <span class="badge PENDING_CEO_APPROVAL">차이 ${p.differenceCount}건 · 수주대기</span>
+              </div>
+              <div style="font-size:11.5px;color:#334155;margin-top:2px;">
+                참조견적 <span class="mono">${escapeHtml(p.referenceQuoteNumber)}</span> · 발주 ${p.poFields?.orderedQty}개 @ ${fmtKrw(p.poFields?.orderedUnitPricePreTaxKrw)} (발주확정=false)
+              </div>
+            </div>
+          `).join('');
+        }
+      }
+
+      const prEl = document.getElementById('partnershipReviewList');
+      if (prEl) {
+        if (partnerReviews.length === 0) {
+          prEl.innerHTML = '등록된 협업·제휴 검토 건이 없습니다.';
+        } else {
+          prEl.innerHTML = partnerReviews.slice(0, 10).map(p => `
+            <div class="receipt-item" onclick="openDocReceiptByNumber('${escapeHtml(p.intakeReceiptNumber)}')">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:4px;">
+                <strong class="mono" style="color:#0f766e;">${escapeHtml(p.partnershipReviewId)}</strong>
+                <span class="badge INFO">협의기한 ${escapeHtml(p.consultationDeadline)}</span>
+              </div>
+              <div style="font-size:11.5px;color:#334155;margin-top:2px;">
+                ${escapeHtml(p.proposingPartner)} · 담당: ${escapeHtml(p.assignedRoleOrDepartment)}
+              </div>
+            </div>
+          `).join('');
+        }
+      }
+    }
+
+    function fileToBase64Async(file) {
+      return new Promise((resolveB64, rejectB64) => {
+        if (typeof FileReader === 'undefined') {
+          rejectB64(new Error('브라우저 FileReader를 사용할 수 없습니다.'));
+          return;
+        }
+        const reader = new FileReader();
+        reader.onload = () => {
+          const result = String(reader.result || '');
+          const idx = result.indexOf(',');
+          resolveB64(idx >= 0 ? result.slice(idx + 1) : result);
+        };
+        reader.onerror = () => rejectB64(new Error('파일 읽기에 실패했습니다.'));
+        reader.readAsDataURL(file);
+      });
+    }
+
+    async function submitDocumentIntake() {
+      const fbEl = document.getElementById('docIntakeFeedback');
+      const chkEl = document.getElementById('docSyntheticConfirmChk');
+      const sampleEl = document.getElementById('docSampleSelect');
+      const fileEl = document.getElementById('docFileInput');
+
+      const syntheticDataConfirmed = Boolean(chkEl && chkEl.checked);
+      const sampleId = (sampleEl?.value || '').trim();
+      const uploadedFile = fileEl && fileEl.files && fileEl.files[0] ? fileEl.files[0] : null;
+
+      const payload = { syntheticDataConfirmed, scenarioId: 'stock_320' };
+      if (uploadedFile) {
+        try {
+          payload.fileName = uploadedFile.name;
+          payload.fileBase64 = await fileToBase64Async(uploadedFile);
+        } catch (err) {
+          if (fbEl) fbEl.innerHTML = `<div class="alert err">${escapeHtml(err.message)}</div>`;
+          return;
+        }
+      } else if (sampleId) {
+        payload.sampleId = sampleId;
+      }
+
+      const res = await fetch('/api/documents/intake', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json();
+      if (!res.ok || !data.accepted) {
+        if (fbEl) {
+          fbEl.innerHTML = `<div class="alert err">문서 접수 차단(${escapeHtml(data.code || res.status)}): ${escapeHtml(data.error || '처리 불가')}</div>`;
+        }
+        return;
+      }
+
+      openedDocIntakeView = {
+        authenticatedSourceEvidenceIncluded: true,
+        record: data.record,
+        linkedDraft: data.linkedDraftDetail || null,
+        linkedPoReview: data.linkedPoReview || null,
+        linkedPartnershipReview: data.linkedPartnershipReview || null
+      };
+      const rcptEl = document.getElementById('docReceiptLookupInput');
+      if (rcptEl) rcptEl.value = data.intakeReceiptNumber;
+      if (fbEl) {
+        fbEl.innerHTML = `<div class="alert ok">접수 완료(<span class="mono">${escapeHtml(data.intakeReceiptNumber)}</span>) · ${data.idempotentReplay ? '중복 업로드 멱등 재사용(신규 0건)' : '신규 1건 등록'} · 분류: <strong>${escapeHtml(data.record.taskLabelKo)}</strong></div>`;
+      }
+      if (data.record.linkedTargetType === 'QUOTE_DRAFT' && data.record.linkedTargetId) {
+        selectedDraftId = data.record.linkedTargetId;
+      }
+      await loadOverview();
+      renderOpenedDocIntake();
+    }
+
+    async function openDocReceiptFromInput() {
+      const num = (document.getElementById('docReceiptLookupInput')?.value || '').trim();
+      await openDocReceiptByNumber(num);
+    }
+
+    async function openDocReceiptByNumber(receiptNumber) {
+      const fbEl = document.getElementById('docIntakeFeedback');
+      if (!receiptNumber) {
+        if (fbEl) fbEl.innerHTML = '<div class="alert err">조회할 문서 접수번호(DOC-...)를 입력하세요.</div>';
+        return;
+      }
+      const inp = document.getElementById('docReceiptLookupInput');
+      if (inp) inp.value = receiptNumber;
+      const res = await fetch(`/api/documents/${encodeURIComponent(receiptNumber)}`);
+      const data = await res.json();
+      if (!res.ok || !data.found) {
+        openedDocIntakeView = null;
+        if (fbEl) fbEl.innerHTML = `<div class="alert err">문서 접수번호 조회 실패(${escapeHtml(data.code || res.status)}): ${escapeHtml(data.error || '없음')}</div>`;
+        renderOpenedDocIntake();
+        return;
+      }
+      openedDocIntakeView = {
+        authenticatedSourceEvidenceIncluded: Boolean(data.authenticatedSourceEvidenceIncluded),
+        record: data.record,
+        linkedDraft: data.linkedDraft || null,
+        linkedPoReview: data.linkedPoReview || null,
+        linkedPartnershipReview: data.linkedPartnershipReview || null
+      };
+      if (fbEl) fbEl.innerHTML = `<div class="alert ok">문서 접수번호 <span class="mono">${escapeHtml(receiptNumber)}</span> 재조회 완료.</div>`;
+      renderOpenedDocIntake();
+    }
+
+    function closeOpenedDocIntake() {
+      openedDocIntakeView = null;
+      renderOpenedDocIntake();
+    }
+
+    function renderOpenedDocIntake() {
+      const pane = document.getElementById('openedDocIntakePane');
+      if (!pane) return;
+      if (!openedDocIntakeView || !openedDocIntakeView.record) {
+        pane.innerHTML = '';
+        return;
+      }
+      const r = openedDocIntakeView.record;
+      const po = openedDocIntakeView.linkedPoReview;
+      const pr = openedDocIntakeView.linkedPartnershipReview;
+      const hasAuthEvidence = Boolean(openedDocIntakeView.authenticatedSourceEvidenceIncluded);
+
+      const evRows = hasAuthEvidence
+        ? (r.evidenceRefs || []).map(ev => `
+            <tr>
+              <td><strong>${escapeHtml(ev.field)}</strong></td>
+              <td class="mono">${escapeHtml(ev.locationLabel)}</td>
+              <td>${escapeHtml(ev.excerpt)}</td>
+            </tr>
+          `).join('')
+        : (r.locationCoordinatesOnly || []).map(ev => `
+            <tr>
+              <td><strong>${escapeHtml(ev.field)}</strong></td>
+              <td class="mono">${escapeHtml(ev.locationLabel)}</td>
+              <td style="color:#64748b;">[공개 화면 원문 비노출 · 로그인 담당자(OPERATOR/CEO)만 원문 발췌 열람]</td>
+            </tr>
+          `).join('');
+
+      const poRecon = po?.modelPoReconciliation || null;
+      const poReconHtml = poRecon ? `
+        <div class="alert ${poRecon.reviewRequired ? 'err' : 'ok'}" style="margin-top:6px;font-size:12px;">
+          <strong>모델-서버 PO 비교 대조 (${escapeHtml(poRecon.reconciliationStatus)})</strong> ·
+          모델 원본 차이 ${escapeHtml(String(poRecon.rawModelOutput?.rawDifferenceCount ?? 0))}건 → 정규 필드 중복 병합 ${escapeHtml(String(poRecon.normalizedModel?.differenceCount ?? 0))}건 vs 서버 기준 ${escapeHtml(String(poRecon.serverGroundTruth?.differenceCount ?? 0))}건
+          ${(poRecon.normalizedModel?.duplicateFieldsCollapsed || []).length > 0 ? ` · 중복 병합 항목: <span class="mono">${escapeHtml(poRecon.normalizedModel.duplicateFieldsCollapsed.join(', '))}</span>` : ''}
+          ${(poRecon.unsupportedFields || []).length > 0 ? `<br/>⚠ 미지원 항목 검토 필요: <span class="mono">${escapeHtml(poRecon.unsupportedFields.join(', '))}</span>` : ''}
+          ${(poRecon.reviewReasonsKo || []).length > 0 ? `<ul style="margin:4px 0 0 18px;">${poRecon.reviewReasonsKo.map(msg => `<li>${escapeHtml(msg)}</li>`).join('')}</ul>` : ''}
+        </div>
+      ` : '';
+
+      const poHtml = po ? `
+        <div class="alert ${po.modelServerReviewRequired || po.differenceCount > 0 ? 'err' : 'info'}" style="margin-top:8px;">
+          <strong>수주 검토 대기 (<span class="mono" id="openedPoReviewIdText">${escapeHtml(po.poReviewId)}</span> · ${escapeHtml(po.orderStatus)})</strong> ·
+          참조 견적 <span class="mono">${escapeHtml(po.referenceQuoteNumber)}</span> ·
+          <strong>발주 자동 확정=false · 납기 자동 약속=false</strong>
+        </div>
+        ${poReconHtml}
+        <table style="margin-top:6px;">
+          <thead><tr><th>비교 항목</th><th>참조 견적 값</th><th>발주서(PO) 값</th><th>판정 및 차이 설명</th><th>위치 근거</th></tr></thead>
+          <tbody>
+            ${(po.comparison?.comparisons || []).map(c => `
+              <tr>
+                <td><strong>${escapeHtml(c.fieldLabelKo)}</strong></td>
+                <td class="mono">${escapeHtml(typeof c.quoteValue === 'object' ? JSON.stringify(c.quoteValue) : String(c.quoteValue ?? '-'))}</td>
+                <td class="mono">${escapeHtml(String(c.poValue ?? '-'))}</td>
+                <td>${c.matched ? '✅ 일치' : '⚠ 차이/확인필요'} — ${escapeHtml(c.noteKo)}</td>
+                <td class="mono">${escapeHtml(c.evidenceLocation || '-')}</td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      ` : '';
+
+      const prHtml = pr ? `
+        <div class="alert info" style="margin-top:8px;">
+          <strong>협업·제휴 검토함 1건 (<span class="mono" id="openedPartnerReviewIdText">${escapeHtml(pr.partnershipReviewId)}</span>)</strong> ·
+          제안기관: <strong>${escapeHtml(pr.proposingPartner)}</strong> ·
+          협의기한: <strong>${escapeHtml(pr.consultationDeadline)}</strong> ·
+          담당업무: <strong>${escapeHtml(pr.assignedRoleOrDepartment)}</strong><br/>
+          제안목적: ${escapeHtml(pr.proposalPurpose)} (계약·회신 자동 처리=false)
+        </div>
+      ` : '';
+
+      const holdHtml = r.majorWritesHeld ? `
+        <div class="alert err" style="margin-top:8px;">
+          <strong>⚠ 중대한 업무 쓰기 보류 (${escapeHtml(r.holdReasonCode || r.extractionSubcode || 'HOLD')})</strong>
+          ${r.extractionWarningKo ? `<div style="margin-top:4px;">${escapeHtml(r.extractionWarningKo)}</div>` : ''}
+          ${(r.clarificationQuestions || []).length > 0 ? `<ul style="margin:6px 0 0 18px;">${r.clarificationQuestions.map(q => `<li>${escapeHtml(q)}</li>`).join('')}</ul>` : ''}
+          ${r.alternativeInputGuidanceKo ? `<div style="margin-top:6px;"><strong>대체 입력 안내:</strong> ${escapeHtml(r.alternativeInputGuidanceKo)}</div>` : ''}
+        </div>
+      ` : '';
+
+      pane.innerHTML = `
+        <div class="card trace-viewer-card" id="openedDocIntakeCard">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+            <h2>가상 거래문서 접수 상세 · <span class="mono" id="openedDocReceiptNumberText">${escapeHtml(r.intakeReceiptNumber)}</span></h2>
+            <div style="display:flex;gap:6px;align-items:center;">
+              <span class="badge ${r.majorWritesHeld ? 'VALIDATION_REJECTED' : 'APPROVED'}">${escapeHtml(r.taskLabelKo)}</span>
+              <button type="button" onclick="closeOpenedDocIntake()">닫기</button>
+            </div>
+          </div>
+          <div style="font-size:12.5px;margin-bottom:6px;">
+            실제 식별 형식: <strong>${escapeHtml(r.format?.labelKo || r.format?.formatCode)}</strong> (선언 확장자 ${escapeHtml(r.declaredExtension || '없음')}${r.extensionMismatchDetected ? ' · ⚠ 확장자 불일치 감지' : ''}) ·
+            처리 출처: <strong>${r.liveModelUsed ? `발표자 ADK 실모델 (liveModelUsed=true · ${escapeHtml(r.decisionSource || 'VERIFIED_ADK_MODEL_DECISION')})` : '서버 오프라인 규칙 검산 (liveModelUsed=false · DETERMINISTIC_SERVER_RULE)'}</strong>
+          </div>
+          ${r.adkExecutionBinding ? `
+            <div class="alert ${r.adkExecutionBinding.adkVerificationStatus === 'VERIFIED_MATCHED' ? 'ok' : 'err'}" style="margin-bottom:6px;font-size:12px;">
+              <strong>실모델 결정 검증·DB 결속 증거</strong> ·
+              실행 ID: <span class="mono">${escapeHtml(r.adkExecutionBinding.runId || r.linkedAgentRunId || '-')}</span> ·
+              검증 상태: <strong>${escapeHtml(r.adkExecutionBinding.adkVerificationStatus || '-')}</strong> ·
+              모델 선택 업무: <strong>${escapeHtml(r.adkExecutionBinding.adkChosenTask || '없음')}</strong> ·
+              호출 수: 모델 ${escapeHtml(String(r.adkExecutionBinding.modelCallCount ?? 0))}회 / MCP ${escapeHtml(String(r.adkExecutionBinding.mcpCallCount ?? 0))}회 ·
+              위임 에이전트: <span class="mono">${escapeHtml((r.adkExecutionBinding.delegatedAgents || []).join(' → ') || '없음')}</span> ·
+              DB 결속: <span class="mono">${escapeHtml(r.adkExecutionBinding.linkedTargetId || '보류(0건)')}</span>
+            </div>
+          ` : ''}
+          <div class="mono" style="font-size:11.5px;color:#334155;margin-bottom:6px;">
+            선택 도구: ${escapeHtml((r.selectedTools || []).join(' → ') || '없음(보류)')}<br/>
+            도구 선택 근거: ${escapeHtml(r.selectedToolReasonKo || '-')}<br/>
+            보안 검사: 매크로/스크립트/외부링크 실행=false · 미추출 이미지=${r.unextractedImageCount ?? 0}건 · 연결 대상=<strong id="openedDocLinkedTargetText">${escapeHtml(r.linkedTargetId || '없음(보류)')}</strong>
+          </div>
+          ${r.linkedTargetType === 'QUOTE_DRAFT' && r.linkedTargetId ? `<button class="primary" type="button" onclick="jumpToLinkedDraft('${escapeHtml(r.linkedTargetId)}')" style="margin-bottom:8px;">연결된 견적 초안(${escapeHtml(r.linkedTargetId)}) 승인 검토로 이동</button>` : ''}
+          ${holdHtml}
+          ${poHtml}
+          ${prHtml}
+          <h3 style="margin-top:10px;">추출 항목별 위치 근거 (${hasAuthEvidence ? '인증 담당자: 원문+위치 표시' : '비로그인 공개 조회: 위치 좌표만 표시 · 원문 비노출'})</h3>
+          <table>
+            <thead><tr><th>항목</th><th>문서 위치 (표/셀 · 페이지/문단)</th><th>원문 근거</th></tr></thead>
+            <tbody>${evRows || '<tr><td colspan="3">추출된 텍스트 위치 근거가 없습니다(스캔본·암호 문서 확인 필요).</td></tr>'}</tbody>
+          </table>
+        </div>
+      `;
+    }
+
+    async function loadOverview() {
+      const res = await fetch('/api/overview');
+      const data = await res.json();
+      currentOverview = data;
+
+      renderAuthSessionBox();
+      renderAgentRunList();
+      renderCeoInboxList();
+      renderErpListsFromOverview();
+      renderDocIntakeSection();
+      renderSecurityGovernanceBox();
+
+      const listEl = document.getElementById('draftList');
+      listEl.innerHTML = '';
+      for (const d of data.drafts) {
+        if (!selectedDraftId) selectedDraftId = d.draftId;
+        const div = document.createElement('div');
+        div.className = 'draft-item' + (d.draftId === selectedDraftId ? ' active' : '');
+        div.onclick = () => { selectedDraftId = d.draftId; loadOverview(); };
+        const rcptBadge = d.latestReceiptNumber
+          ? `<div style="margin-top:4px;"><span class="badge RECEIPT">발행됨: ${escapeHtml(d.latestReceiptNumber)}</span></div>`
+          : '';
+        const provBadge = d.liveModelUsed
+          ? `<span class="badge PROVENANCE_LIVE">실모델 ADK 조회</span>`
+          : `<span class="badge PROVENANCE_RULE">웹 결정론적 서버 계산</span>`;
+        div.innerHTML = `
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:4px;flex-wrap:wrap;">
+            <strong>${escapeHtml(d.scenarioId)} (v${d.draftVersion})</strong>
+            <span class="badge ${escapeHtml(d.workflowStatus)}">${escapeHtml(d.workflowStatus)}</span>
+          </div>
+          <div style="margin-top:4px;">${provBadge}</div>
+          <div style="font-size:12px;color:#5a6577;margin-top:4px;">
+            ${escapeHtml(d.customerLabel || '')} · ${escapeHtml(d.itemName || '')} ${d.requestedQty}개 · 희망납기 ${escapeHtml(d.requestedDeliveryDate || '-')} · 세전 ${fmtKrw(d.totalSupplyAmountPreTaxKrw)}
+          </div>
+          ${d.inquiryId ? `<div class="mono" style="color:#475569;font-size:11px;margin-top:2px;">inquiryId=${escapeHtml(d.inquiryId)}</div>` : ''}
+          <div class="mono" style="color:#64748b;margin-top:2px;">${escapeHtml(d.draftId)}</div>
+          ${rcptBadge}
+        `;
+        listEl.appendChild(div);
+      }
+
+      const inboxTotal = data.testInbox?.totalCount ?? 0;
+      document.getElementById('inboxTotalCountBadge').textContent = String(inboxTotal);
+      const inboxListEl = document.getElementById('inboxReceiptList');
+      const receipts = data.testInbox?.receipts || [];
+      if (receipts.length === 0) {
+        inboxListEl.innerHTML = '아직 테스트 수신함에 발행된 견적이 없습니다.';
+      } else {
+        inboxListEl.innerHTML = receipts.map(r => `
+          <div class="receipt-item" onclick="openReceiptByNumber('${escapeHtml(r.receiptNumber)}')">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+              <strong class="mono" style="color:var(--publish);">${escapeHtml(r.receiptNumber)}</strong>
+              <span class="badge RECEIPT">${escapeHtml(r.scenarioId)} v${r.approvedDraftVersion}</span>
+            </div>
+            <div style="font-size:12px;color:#334155;margin-top:3px;">
+              ${escapeHtml(r.customerLabel)} · ${escapeHtml(r.itemName)} ${r.requestedQty}개 · 세전 ${fmtKrw(r.totalSupplyAmountPreTaxKrw)}
+            </div>
+            <div class="mono" style="color:#64748b;font-size:11px;margin-top:2px;">
+              수신시각=${escapeHtml(r.receivedAt)} · 승인자=${escapeHtml(r.approverName)}
+            </div>
+          </div>
+        `).join('');
+      }
+
+      const compEl = document.getElementById('liveComparisonBox');
+      if (data.liveComparison?.scenarios) {
+        const s = data.liveComparison.scenarios;
+        compEl.innerHTML = Object.values(s).map(item => `
+          <div style="margin-bottom:8px;padding-bottom:6px;border-bottom:1px dashed #e2e8f0;">
+            <strong>${escapeHtml(item.scenarioId)}</strong> (${item.reusedExistingLiveEvidence ? '기존 실호출 재사용' : '신규 실호출'})<br/>
+            runId: <span class="mono">${escapeHtml(item.runId)}</span><br/>
+            모델 ${item.modelCallCount}회 · 입고조회=${item.inboundScheduleCalled ? '수행' : '생략'} · MCP: ${escapeHtml(item.mcpToolSequence.join(' → '))}
+          </div>
+        `).join('');
+      } else {
+        compEl.textContent = '저장된 실모델 비교 보고서가 없습니다.';
+      }
+
+      const searchEl = document.getElementById('searchStatusBox');
+      if (data.vertexSearchStatus) {
+        searchEl.innerHTML = `
+          <div>Vertex AI Search 실검증: <strong>${data.vertexSearchStatus.vertexAiSearchLiveVerified ? '통과' : '미검증(false)'}</strong></div>
+          <div style="margin-top:4px;">근거 대조 방식: <strong>계약 원문 마크다운 SHA-256 및 조항 직접 대조 (${data.vertexSearchStatus.directContractVerificationPassed ? '통과' : '실패'})</strong></div>
+        `;
+      }
+
+      if (!initialUrlHandled) {
+        initialUrlHandled = true;
+        const urlRunId = getUrlQueryParam('runId');
+        const urlDraftId = getUrlQueryParam('draftId');
+        const urlDocReceipt = getUrlQueryParam('docReceipt');
+        if (urlDraftId) {
+          selectedDraftId = urlDraftId;
+        }
+        if (urlDocReceipt) {
+          await openDocReceiptByNumber(urlDocReceipt);
+        }
+        if (urlRunId) {
+          await openAgentRunById(urlRunId);
+        } else if ((data.agentRuns?.runs || []).length > 0 && !selectedRunId) {
+          await openAgentRunById(data.agentRuns.runs[0].runId);
+        }
+      } else {
+        renderAgentRunTrace();
+      }
+
+      if (selectedDraftId) {
+        await loadDraftDetail(selectedDraftId);
+      }
+      renderOpenedDocIntake();
+      renderOpenedErpRecord();
+      renderOpenedReceipt();
+    }
+
+    function fillCustomExample(qty, dateStr) {
+      const qtyEl = document.getElementById('customRequestedQtyInput');
+      const dateEl = document.getElementById('customRequestedDateInput');
+      if (qtyEl) qtyEl.value = String(qty);
+      if (dateEl) dateEl.value = String(dateStr);
+      const fbEl = document.getElementById('customInquiryFeedback');
+      if (fbEl) {
+        fbEl.innerHTML = `<div class="alert info">입력칸에 예시(요청 수량 <strong>${qty}개</strong> · 희망 납기 <strong>${escapeHtml(dateStr)}</strong>)를 채웠습니다. 아래 [맞춤 견적 초안 생성 및 요청 원본 서버 저장] 버튼을 누르면 견적을 만듭니다.</div>`;
+      }
+    }
+
+    async function submitCustomInquiryForm() {
+      const scEl = document.getElementById('customScenarioSelect');
+      const qtyEl = document.getElementById('customRequestedQtyInput');
+      const dateEl = document.getElementById('customRequestedDateInput');
+      const fbEl = document.getElementById('customInquiryFeedback');
+
+      const payload = {
+        scenarioId: scEl ? scEl.value : 'stock_320',
+        requestedQty: qtyEl ? qtyEl.value : '',
+        requestedDeliveryDate: dateEl ? dateEl.value : ''
+      };
+
+      const res = await fetch('/api/custom-inquiries', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json();
+
+      if (!res.ok || !data.created) {
+        const errItems = Object.entries(data.fieldErrors || {})
+          .map(([field, msg]) => `<li><strong>${escapeHtml(field)}:</strong> ${escapeHtml(msg)}</li>`)
+          .join('');
+        if (fbEl) {
+          fbEl.innerHTML = `
+            <div class="alert err" id="customInquiryErrorAlert">
+              <strong>입력 항목 확인 필요 (${escapeHtml(data.code || res.status)}):</strong>
+              기본값(500개·2026-12-11)으로 자동 채우지 않으므로 아래 누락·오류 항목을 입력해 주세요.
+              ${errItems ? `<ul style="margin:6px 0 0 18px;padding:0;">${errItems}</ul>` : `<div>${escapeHtml(data.error || '입력값 오류')}</div>`}
+            </div>
+          `;
+        }
+        return;
+      }
+
+      selectedDraftId = data.draftId;
+      if (fbEl) {
+        const qb = data.draft?.quantityBreakdown || {};
+        const pr = data.draft?.pricing || {};
+        const inboundNeeded = Boolean(data.draft?.inboundLookupPerformed);
+        fbEl.innerHTML = `
+          <div class="alert ok" id="customInquirySuccessAlert">
+            <div><strong>요청 원본 서버 저장 및 결정론적 검산 초안 생성 완료!</strong></div>
+            <div style="margin-top:4px;">
+              요청 원본 ID: <strong class="mono" id="createdCustomInquiryId">${escapeHtml(data.inquiry.inquiryId)}</strong><br/>
+              요청 수량·희망 납기: <strong>${qb.requestedQty}개 · ${escapeHtml(data.inquiry.requestedDeliveryDate)}</strong><br/>
+              입고 조회 판단: <strong>${inboundNeeded ? '창고 입고 일정 확인 필요 (재고 부족분 배정)' : '창고 입고 조회 불필요 (가용재고 내 전량 대응)'}</strong><br/>
+              세전 총액: <strong>${fmtKrw(pr.totalSupplyAmountPreTaxKrw)}</strong> · 생성 초안: <span class="mono">${escapeHtml(data.draftId)}</span>
+            </div>
+            <div style="margin-top:6px;padding-top:6px;border-top:1px dashed #86efac;font-size:11.5px;color:#065f46;">
+              동일 요청 원본으로 발표자 ADK 실모델 실행 시 명령:<br/>
+              <code class="mono">${escapeHtml(data.presenterLiveCommand || '')}</code>
+            </div>
+          </div>
+        `;
+      }
+      await loadOverview();
+    }
+
+    async function createScenarioDraft(scenarioId) {
+      const res = await fetch('/api/drafts/from-scenario', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ scenarioId, useLiveReport: true })
+      });
+      const detail = await res.json();
+      if (detail.draftId) {
+        selectedDraftId = detail.draftId;
+      }
+      await loadOverview();
+    }
+
+    async function loadDraftDetail(draftId) {
+      const res = await fetch(`/api/drafts/${encodeURIComponent(draftId)}`);
+      if (!res.ok) return;
+      currentDetail = await res.json();
+      renderDetail(currentDetail);
+    }
+
+    function renderOpenedReceipt() {
+      const pane = document.getElementById('openedReceiptPane');
+      if (!openedReceiptRecord) {
+        pane.innerHTML = '';
+        return;
+      }
+      const r = openedReceiptRecord;
+      const matchesCurrentDraft =
+        currentDetail &&
+        currentDetail.draftId === r.draftId &&
+        currentDetail.draft?.renderedCustomerMessage === r.renderedCustomerMessage;
+
+      pane.innerHTML = `
+        <div class="card receipt-viewer-card" id="openedReceiptCard">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+            <h2>테스트 수신함 수신 견적 열람 · <span class="mono" id="openedReceiptNumberText">${escapeHtml(r.receiptNumber)}</span></h2>
+            <div style="display:flex;gap:6px;align-items:center;">
+              <span class="badge RECEIPT">영속 테스트 수신함 보관본</span>
+              <button onclick="closeOpenedReceipt()">열람 닫기</button>
+            </div>
+          </div>
+          <div style="font-size:13px;margin-bottom:6px;">
+            거래처: <strong>${escapeHtml(r.customer?.customerLabel)}</strong> (${escapeHtml(r.customer?.customerId)}) ·
+            품목: <strong>${escapeHtml(r.item?.itemName)}</strong> (${escapeHtml(r.item?.itemCode)}) ·
+            요청 수량: <strong id="openedReceiptRequestedQtyText">${r.quantityBreakdown?.requestedQty}개</strong> ·
+            희망 납기: <strong id="openedReceiptRequestedDateText">${escapeHtml(r.inquiry?.requestedDeliveryDate || r.dateDistinction?.requestedCustomerDeliveryDate || '-')}</strong> ·
+            세전 총액: <strong>${fmtKrw(r.pricing?.totalSupplyAmountPreTaxKrw)}</strong> (단가 ${fmtKrw(r.pricing?.unitPricePreTaxKrw)})
+          </div>
+          <div class="mono" style="color:#334155;margin-bottom:8px;">
+            요청원본ID=<strong id="openedReceiptInquiryIdText">${escapeHtml(r.inquiry?.inquiryId || '-')}</strong> | draftId=${escapeHtml(r.draftId)} | 결속버전=v${r.approvedDraftVersion} | 수신시각=${escapeHtml(r.receivedAt)}<br/>
+            approvalId=${escapeHtml(r.approvalBinding?.approvalId)} | 승인자=${escapeHtml(r.approvalBinding?.approverName)}(${escapeHtml(r.approvalBinding?.approverId)})<br/>
+            approvedDraftSha256=${escapeHtml(r.approvedDraftSha256)} | 원문Sha256=${escapeHtml(r.renderedMessageSha256)}
+          </div>
+          <div class="alert ok" id="openedReceiptMatchStatus" style="margin-bottom:8px;">
+            ${matchesCurrentDraft
+              ? '접수 원문 대조: 현재 선택된 승인 초안 원문(renderedCustomerMessage)과 바이트 단위로 100% 일치합니다.'
+              : '영속 테스트 수신함에서 접수번호로 다시 열어 본 불변(Immutable) 수신 견적 원문입니다.'}
+          </div>
+          <div style="font-size:12px;font-weight:700;margin-bottom:4px;">접수된 견적 원문 전문 (renderedCustomerMessage):</div>
+          <pre id="openedReceiptBodyPre">${escapeHtml(r.renderedCustomerMessage)}</pre>
+        </div>
+      `;
+    }
+
+    function closeOpenedReceipt() {
+      openedReceiptRecord = null;
+      renderOpenedDocIntake();
+      renderOpenedErpRecord();
+      renderOpenedReceipt();
+    }
+
+    async function openReceiptFromInput() {
+      const inputEl = document.getElementById('receiptLookupInput');
+      const num = (inputEl?.value || '').trim();
+      await openReceiptByNumber(num);
+    }
+
+    async function openReceiptByNumber(receiptNumber) {
+      const fbEl = document.getElementById('receiptLookupFeedback');
+      if (!receiptNumber) {
+        fbEl.innerHTML = '<div class="alert err">조회할 접수번호를 입력하세요.</div>';
+        return;
+      }
+      const inputEl = document.getElementById('receiptLookupInput');
+      if (inputEl) inputEl.value = receiptNumber;
+
+      const res = await fetch(`/api/test-inbox/receipts/${encodeURIComponent(receiptNumber)}`);
+      const data = await res.json();
+      if (!res.ok || !data.found) {
+        openedReceiptRecord = null;
+        fbEl.innerHTML = `<div class="alert err">접수번호 조회 실패(${escapeHtml(data.code || res.status)}): ${escapeHtml(data.error || '수신 내역 없음')}</div>`;
+        renderOpenedReceipt();
+        return;
+      }
+      openedReceiptRecord = data.receipt;
+      fbEl.innerHTML = `<div class="alert ok">접수번호 <span class="mono">${escapeHtml(data.receipt.receiptNumber)}</span> 수신 견적을 열었습니다(수신함 총 ${data.inboxTotalCount}건).</div>`;
+      renderOpenedDocIntake();
+      renderOpenedErpRecord();
+      renderOpenedReceipt();
+    }
+
+    function renderPublishLedgerHtml(draftId, publishedReceipts, inboxTotalCount) {
+      const history = publishHistoryByDraft[draftId] || [];
+      const latestRcpt = publishedReceipts && publishedReceipts.length > 0 ? publishedReceipts[0] : null;
+      if (history.length === 0 && !latestRcpt) {
+        return '';
+      }
+      const createdSeq = history.map(h => h.createdCount).join(', ');
+      const rowsHtml = history.map((h, idx) => `
+        <li>
+          ${idx + 1}회차 요청: <strong>${h.published ? (h.newlyCreated ? '신규 반영·발행(1)' : '중복 방지 멱등 재반환(0)') : `차단됨(0 · ${escapeHtml(h.code)})`}</strong>
+          ${h.quoteNumber ? `· 견적번호=<span class="mono">${escapeHtml(h.quoteNumber)}</span>` : ''}
+          ${h.planNumber ? `· 가계획번호=<span class="mono">${escapeHtml(h.planNumber)}</span>` : ''}
+          ${h.receiptNumber ? `· 접수번호=<span class="mono">${escapeHtml(h.receiptNumber)}</span>` : ''}
+        </li>
+      `).join('');
+
+      const activeReceiptNum = latestRcpt?.receiptNumber || (history.find(h => h.receiptNumber)?.receiptNumber ?? null);
+      const activeQuoteNum = currentDetail?.latestErpExecution?.quoteNumber || (history.find(h => h.quoteNumber)?.quoteNumber ?? null);
+      const activePlanNum = currentDetail?.latestErpExecution?.planNumber || (history.find(h => h.planNumber)?.planNumber ?? null);
+
+      return `
+        <div id="publishTrackingSummary" style="margin-top:10px;padding:10px;background:#f0fdf4;border:1px solid #86efac;border-radius:6px;font-size:12px;">
+          <div>
+            <strong>사내 ERP(견적·생산가계획) 및 테스트 수신함 반영 추적:</strong>
+            ${activeQuoteNum ? `사내 견적번호 = <strong class="mono" id="displayedQuoteNumber">${escapeHtml(activeQuoteNum)}</strong> · ` : ''}
+            ${activePlanNum ? `생산 가계획번호 = <strong class="mono" id="displayedPlanNumber">${escapeHtml(activePlanNum)}</strong> · ` : ''}
+            ${activeReceiptNum ? `수신함 접수번호 = <strong class="mono" id="displayedReceiptNumber">${escapeHtml(activeReceiptNum)}</strong>` : '발급된 접수번호 없음'}
+            · 수신함 총 건수 = <strong id="displayedInboxTotalCount">${inboxTotalCount ?? 0}</strong>건
+            ${history.length > 0 ? `· 누적 신규 발행 시퀀스 = <strong id="displayedCreatedSequence">${escapeHtml(createdSeq)}</strong>` : ''}
+          </div>
+          <div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap;">
+            ${activeQuoteNum ? `<button type="button" onclick="openErpQuoteByNumber('${escapeHtml(activeQuoteNum)}')">사내 확정 견적(${escapeHtml(activeQuoteNum)}) 열기</button>` : ''}
+            ${activePlanNum ? `<button type="button" onclick="openErpPlanByNumber('${escapeHtml(activePlanNum)}')">생산 가계획(${escapeHtml(activePlanNum)}) 열기</button>` : ''}
+            ${activeReceiptNum ? `<button type="button" onclick="openReceiptByNumber('${escapeHtml(activeReceiptNum)}')">수신 견적(${escapeHtml(activeReceiptNum)}) 다시 열기</button>` : ''}
+          </div>
+          ${rowsHtml ? `<ul style="margin:6px 0 0 18px;padding:0;">${rowsHtml}</ul>` : ''}
+        </div>
+      `;
+    }
+
+    function renderDetail(detail) {
+      const d = detail.draft;
+      const v = detail.validation;
+      const qb = d.quantityBreakdown;
+      const pr = d.pricing;
+      const dd = d.dateDistinction;
+      const ce = d.contractEvidence;
+      const ap = detail.latestApproval;
+      const actionFeedback = actionFeedbackByDraft[detail.draftId] || '';
+      const ledgerHtml = renderPublishLedgerHtml(
+        detail.draftId,
+        detail.publishedReceipts || [],
+        detail.inboxTotalCount ?? (currentOverview?.testInbox?.totalCount ?? 0)
+      );
+
+      const checkRows = Object.entries(v.checks).map(([name, obj]) => `
+        <tr>
+          <td><strong>${escapeHtml(name)}</strong></td>
+          <td>${obj.passed ? '✅ 통과' : '❌ 실패'}</td>
+          <td>${obj.reasons.length ? obj.reasons.map(escapeHtml).join('<br/>') : '기준 데이터와 일치'}</td>
+        </tr>
+      `).join('');
+
+      const inboundRows = (qb.inboundDateAllocations || []).map(l => `
+        <tr>
+          <td>창고 입고 예정 배정 (${escapeHtml(l.warehouseInboundDate)})</td>
+          <td>${l.allocatedQty}개</td>
+          <td>${fmtKrw(l.supplyAmountPreTaxKrw)}</td>
+          <td>창고 입고일=${escapeHtml(l.warehouseInboundDate)} / 고객 납품 확정일=null (후속 협의)</td>
+        </tr>
+      `).join('');
+
+      const unbackedRow = qb.unbackedShortageQty > 0 ? `
+        <tr>
+          <td>근거 없는 부족 잔량</td>
+          <td><strong>${qb.unbackedShortageQty}개</strong></td>
+          <td>${fmtKrw(pr.unbackedSupplyAmountPreTaxKrw)}</td>
+          <td><strong>일정 미정 (${escapeHtml(dd.unbackedShortageStatus)})</strong></td>
+        </tr>
+      ` : '';
+
+      const isLiveModelDraft = Boolean(d.liveModelUsed) || d.generationMode === 'live_adk_mcp_verified';
+      const inboundLookupNeeded =
+        d.inboundLookupPerformed !== undefined
+          ? Boolean(d.inboundLookupPerformed)
+          : Array.isArray(d.toolCallSummary) &&
+            d.toolCallSummary.some(t => String(t).includes('get_inbound_schedule'));
+      const provenanceBannerHtml = isLiveModelDraft
+        ? `<div class="alert info" id="draftProvenanceBanner" style="margin-bottom:10px;"><strong>생성 출처 구분 [실모델 ADK·MCP 조회 결과]:</strong> 인증된 발표자 ADK·Gemini 실모델 5개 에이전트 실행(<span class="mono">${escapeHtml(detail.sourceRunId || '-')}</span>) 및 MCP 도구 실제 조회 결과를 서버 기준 데이터로 재검산한 초안입니다.</div>`
+        : `<div class="alert" id="draftProvenanceBanner" style="margin-bottom:10px;background:#faf5ff;color:#581c87;border:1px solid #d8b4fe;"><strong>생성 출처 구분 [공개 웹 결정론적 서버 규칙 계산]:</strong> 공개 웹 유료 모델 미호출 안전 정책에 따라, 서버에 저장된 요청 원본(<span class="mono">${escapeHtml(d.inquiry?.inquiryId || '-')}</span>)에 기존 계약·재고 규칙을 그대로 적용해 산출·검산한 초안입니다.</div>`;
+
+      const warehouseDatesText = (dd.warehouseInboundDates || []).length > 0
+        ? `${dd.warehouseInboundDates.map(escapeHtml).join(', ')} (당사 창고 입고 예정일 · 고객 도착 확정일 아님)`
+        : '해당 없음 (현재 가용재고 내 배정 또는 입고 예정 없음)';
+
+      document.getElementById('detailPane').innerHTML = `
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:6px;">
+            <h2>초안 상세 및 서버 기준 데이터 검산 · ${escapeHtml(detail.scenarioId)} (v${detail.draftVersion})</h2>
+            <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+              <span class="badge ${isLiveModelDraft ? 'PROVENANCE_LIVE' : 'PROVENANCE_RULE'}" id="draftProvenanceBadge">
+                ${isLiveModelDraft ? '실모델 ADK·MCP 조회' : '웹 결정론적 서버 계산 (실모델 미호출)'}
+              </span>
+              <span class="badge ${escapeHtml(detail.workflowStatus)}">상태: ${escapeHtml(detail.workflowStatus)}</span>
+            </div>
+          </div>
+          ${provenanceBannerHtml}
+          <div style="font-size:13px;margin-bottom:6px;">
+            거래처: <strong>${escapeHtml(d.customer.customerLabel)}</strong> (${escapeHtml(d.customer.customerId)}) ·
+            품목: <strong>${escapeHtml(d.item.itemName)}</strong> (${escapeHtml(d.item.itemCode)}) ·
+            요청 수량: <strong id="draftRequestedQtyText">${qb.requestedQty}개</strong> ·
+            창고 입고 조회: <strong id="draftInboundLookupStatusText">${inboundLookupNeeded ? '수행/필요 (가용재고 부족분 입고 일정 협의)' : '불필요/생략 (가용재고 내 전량 대응)'}</strong>
+          </div>
+          <div id="dateDistinctionSummaryBox" style="font-size:12.5px;padding:8px 10px;background:#f8fafc;border:1px solid var(--border);border-radius:6px;margin-bottom:8px;">
+            <strong>날짜 3종 엄격 구분:</strong>
+            ① 고객 희망 납기일 = <strong id="draftRequestedDateText">${escapeHtml(dd.requestedCustomerDeliveryDate)}</strong> |
+            ② 당사 창고 입고 예정일 = <strong id="draftWarehouseInboundDateText">${warehouseDatesText}</strong> |
+            ③ 고객 도착 납품 확정일 = <strong id="draftConfirmedDeliveryDateText">${escapeHtml(String(dd.confirmedCustomerDeliveryDate))} (미확정)</strong>
+          </div>
+          <div class="mono" style="color:#475569;">
+            요청원본ID=<strong id="draftInquiryIdText">${escapeHtml(d.inquiry?.inquiryId || '-')}</strong> | draftId=${escapeHtml(detail.draftId)} | sourceRunId=${escapeHtml(detail.sourceRunId || '-')} | draftSha256=${escapeHtml(detail.draftSha256)}
+          </div>
+
+          <table>
+            <thead>
+              <tr><th>구분</th><th>수량 (합계 ${qb.requestedQty}개)</th><th>세전 금액 (단가 ${fmtKrw(pr.unitPricePreTaxKrw)})</th><th>납기·일정 구분</th></tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>현재 가용재고 우선 배정</td>
+                <td>${qb.currentAvailableAllocatedQty}개</td>
+                <td>${fmtKrw(pr.prioritySupplyAmountPreTaxKrw)}</td>
+                <td>가용재고 내 우선 출고 협의 (납품확정일=null)</td>
+              </tr>
+              ${inboundRows}
+              ${unbackedRow}
+              <tr>
+                <th>총 합계 (세전)</th>
+                <th>${qb.requestedQty}개</th>
+                <th>${fmtKrw(pr.totalSupplyAmountPreTaxKrw)}</th>
+                <th>과세기준=${escapeHtml(pr.taxBasis)}</th>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="card">
+          <h2>서버 기준 데이터 독립 검산 결과 (${v.valid ? '전체 통과' : '검산 실패 — 승인 차단됨'})</h2>
+          <table>
+            <thead><tr><th>검산 항목</th><th>판정</th><th>상세 사유</th></tr></thead>
+            <tbody>${checkRows}</tbody>
+          </table>
+          <div style="margin-top:10px;font-size:12px;">
+            <strong>계약 원문 직접 대조:</strong> ${escapeHtml(ce.documentId)} (버전 ${escapeHtml(ce.version)}) · SHA-256 <span class="mono">${escapeHtml(ce.documentSha256)}</span><br/>
+            <strong>적용 조항:</strong> ${(ce.appliedClauses || []).map(c => `${escapeHtml(c.articleTitle)} [${escapeHtml(c.clauseId)}]`).join(' / ')}
+          </div>
+        </div>
+
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:8px;">
+            <h2 style="margin:0;">직급별 서버 인증 결재 · 사내 ERP 반영 및 테스트 수신함 발행</h2>
+            <span class="badge ${detail.approvalPolicy?.requiresCeoApproval ? 'PENDING_CEO_APPROVAL' : 'APPROVED'}" id="draftApprovalPolicyTierBadge">
+              ${escapeHtml(detail.approvalPolicy?.tierLabelKo || '결재 정책 확인')} [데모 기본값]
+            </span>
+          </div>
+
+          <div id="stagePipelineBar" style="font-size:12px;padding:8px 10px;background:#f8fafc;border:1px solid var(--border);border-radius:6px;margin-bottom:8px;">
+            <strong>단계별 진행 상태:</strong>
+            ① 초안 서버검산(${v.valid ? '통과' : '차단'}) →
+            ② 담당자 검토·승인(${ap && !ap.invalidatedReason ? `완료 · ${escapeHtml(ap.approverId)}` : '대기'}) →
+            ③ ${detail.approvalPolicy?.requiresCeoApproval ? `대표 승인 요청함 결재(${detail.latestCeoDecision && !detail.latestCeoDecision.invalidatedReason ? `${escapeHtml(detail.latestCeoDecision.decision)} · ${escapeHtml(detail.latestCeoDecision.ceoUserId)}` : '대표 결재 대기'})` : '대표 결재(≤100만원 전결 생략)'} →
+            ④ 사내 견적·생산가계획·테스트 수신함 반영(${detail.latestErpExecution ? `완료 · ${escapeHtml(detail.latestErpExecution.quoteNumber)}` : '최종 승인 후 반영 대기'})
+          </div>
+
+          ${detail.tentativeProductionPreview ? `
+            <div id="tentativeProductionPreviewBox" style="font-size:12px;padding:8px 10px;background:#faf5ff;border:1px solid #d8b4fe;border-radius:6px;margin-bottom:8px;color:#581c87;">
+              <strong>생산 가계획(테스트 ERP) 산출 기준 [미확보 잔량 전용]:</strong>
+              ${escapeHtml(detail.tentativeProductionPreview.planStatusLabelKo)}
+              ${detail.tentativeProductionPreview.productionPlanRequired
+                ? ` — 전체 ${qb.requestedQty}개 중 재고(${qb.currentAvailableAllocatedQty})·입고(${qb.scheduledInboundAllocatedQty})를 제외한 <strong>미확보 잔량 ${detail.tentativeProductionPreview.targetUnbackedShortageQty}개만</strong> 가상 작업일(${escapeHtml(detail.tentativeProductionPreview.plannedWorkDateRange || '근거 없음')}) 기준으로 반영합니다(창고 입고일·고객 납품 확정일과 별개).`
+                : ''}
+            </div>
+          ` : ''}
+
+          <div class="form-grid">
+            <input id="approverId" type="text" readonly value="${escapeHtml(currentOverview?.auth?.user?.userId || '미로그인(서버 세션 필요)')}" title="임의 수정 불가 · 서버 인증 세션에서 자동 귀속" />
+            <input id="approverName" type="text" readonly value="${escapeHtml(currentOverview?.auth?.user?.displayName || '좌측 상단 데모 신원 로그인 필요')}" title="임의 수정 불가 · 서버 인증 세션에서 자동 귀속" />
+            <input id="ttlSeconds" type="number" value="1800" min="1" placeholder="만료(초)" />
+          </div>
+          <label style="display:block;font-size:13px;margin-bottom:8px;">
+            <input id="explicitConfirm" type="checkbox" checked />
+            서버 검산 수치(수량·세전 금액·입고일≠납품일·계약 원문 조항)를 직접 확인했으며 본 초안(v${detail.draftVersion})에 대해 결재 절차를 수행합니다.
+          </label>
+          <div class="btn-row">
+            <button id="btnApproveDraft" class="primary" onclick="submitApproval()" ${v.valid ? '' : 'disabled'}>
+              ${detail.approvalPolicy?.requiresCeoApproval ? '담당자 검토 완료 · 대표 승인 요청함 상신 (OPERATOR)' : '담당자 최종 승인 기록 (OPERATOR)'}
+            </button>
+            <button id="btnPublishTestInbox" class="publish" onclick="publishToTestInbox()">사내 ERP 확정 · 테스트 수신함으로 발행</button>
+            <button id="btnVerifyApproval" onclick="verifyCurrentApproval()">현재 승인 유효성 재검증</button>
+            <button class="danger" onclick="simulateTamper('bodyOnly9000')">회귀시험: 본문만 '개당 9,000원' 변조</button>
+            <button class="danger" onclick="simulateTamper('price9000')">회귀시험: 구조화 단가 9,000원 변조</button>
+            <button class="danger" onclick="simulateTamper('badDate')">회귀시험: 납품확정일 오기재</button>
+          </div>
+
+          ${detail.approvalPolicy?.requiresCeoApproval ? `
+            <div id="ceoDecisionBox" style="margin-top:10px;padding:10px;background:#fffbeb;border:1px solid #fcd34d;border-radius:8px;">
+              <div style="font-size:12.5px;font-weight:700;color:#78350f;margin-bottom:6px;">
+                대표(CEO) 전용 결재함 처리 (세전 ${fmtKrw(detail.approvalPolicy.serverVerifiedTotalPreTaxKrw)} &gt; 1,000,000원 · 서버 인증 CEO 세션만 실행 가능)
+              </div>
+              <div class="lookup-row" style="margin-bottom:6px;">
+                <input id="ceoDecisionNoteInput" type="text" value="" placeholder="대표 결재 의견 또는 반려 사유 입력 (예: 납기 분할 조건 재협의 요청)" />
+                <div style="display:flex;gap:6px;">
+                  <button id="btnCeoApprove" type="button" class="primary" onclick="submitCeoDecision('APPROVED')">대표 최종 승인 (CEO)</button>
+                  <button id="btnCeoReject" type="button" class="danger" onclick="submitCeoDecision('REJECTED')">대표 반려 (CEO)</button>
+                </div>
+              </div>
+              ${detail.latestCeoDecision ? `
+                <div style="font-size:12px;color:#78350f;">
+                  최근 대표 결재 기록: <strong>${escapeHtml(detail.latestCeoDecision.decision)}</strong> · 결재자=${escapeHtml(detail.latestCeoDecision.ceoUserName)}(${escapeHtml(detail.latestCeoDecision.ceoUserId)}) · 사유=${escapeHtml(detail.latestCeoDecision.decisionNote || '-')} · 시각=${escapeHtml(detail.latestCeoDecision.decidedAt)}
+                </div>
+              ` : ''}
+            </div>
+          ` : ''}
+
+          ${actionFeedback}
+          ${ledgerHtml}
+          ${ap ? `
+            <div style="margin-top:10px;padding:10px;background:#f8fafc;border:1px solid var(--border);border-radius:6px;font-size:12px;">
+              <strong>결속된 담당자 검토/승인 정보:</strong> approvalId=<span class="mono">${escapeHtml(ap.approvalId)}</span> · 단계=${escapeHtml(ap.approvalStage || 'FINAL_APPROVED')} · 담당자=${escapeHtml(ap.approverName)}(${escapeHtml(ap.approverId)})<br/>
+              결속 버전=v${ap.approvedDraftVersion} · 결속 해시=<span class="mono">${escapeHtml(ap.approvedDraftSha256)}</span><br/>
+              기록시각=${escapeHtml(ap.approvedAt)} · 만료시각=${escapeHtml(ap.expiresAt)} · 무효화사유=${escapeHtml(ap.invalidatedReason || '없음')}
+            </div>
+          ` : ''}
+        </div>
+
+        <div class="card">
+          <h2>고객 안내 초안 전문 (검토 전용 · 외부 미발송)</h2>
+          <pre id="draftCustomerMessagePre">${escapeHtml(d.renderedCustomerMessage)}</pre>
+        </div>
+      `;
+    }
+
+    async function submitApproval() {
+      if (!currentDetail) return;
+      const draftId = currentDetail.draftId;
+      const body = {
+        expectedDraftVersion: currentDetail.draftVersion,
+        expectedDraftSha256: currentDetail.draftSha256,
+        ttlSeconds: Number(document.getElementById('ttlSeconds').value),
+        explicitHumanConfirm: document.getElementById('explicitConfirm').checked,
+        approvalNote: '검토 콘솔 담당자 명시적 검토·승인'
+      };
+      const res = await fetch(`/api/drafts/${encodeURIComponent(draftId)}/approve`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body)
+      });
+      const result = await res.json();
+      if (result.approved) {
+        actionFeedbackByDraft[draftId] = `<div class="alert ok">담당자 최종 승인 완료: 초안 v${result.detail.draftVersion} 해시 및 만료시각(${escapeHtml(result.detail.latestApproval.expiresAt)})에 결속되었습니다. 이제 사내 ERP 확정 및 테스트 수신함으로 발행할 수 있습니다.</div>`;
+      } else if (result.escalatedToCeo) {
+        actionFeedbackByDraft[draftId] = `<div class="alert info">담당자 검토 완료 및 대표 승인 요청함 상신(${escapeHtml(result.ceoRequest?.requestId || '')}): 서버 검산 세전 금액이 1,000,000원을 초과하므로 대표(CEO) 세션에서 최종 승인해야 사내 반영·발행됩니다.</div>`;
+      } else {
+        const msg = (result.reasons || []).join(' / ') || result.error || '승인 요청 차단';
+        actionFeedbackByDraft[draftId] = `<div class="alert err">승인/상신 거부(${escapeHtml(result.code || res.status)}): ${escapeHtml(msg)}</div>`;
+      }
+      await loadOverview();
+    }
+
+    async function submitCeoDecision(decision) {
+      if (!currentDetail) return;
+      const draftId = currentDetail.draftId;
+      const noteEl = document.getElementById('ceoDecisionNoteInput');
+      const body = {
+        decision,
+        expectedDraftVersion: currentDetail.draftVersion,
+        expectedDraftSha256: currentDetail.draftSha256,
+        ttlSeconds: Number(document.getElementById('ttlSeconds')?.value || 1800),
+        explicitHumanConfirm: document.getElementById('explicitConfirm')?.checked ?? true,
+        decisionNote: noteEl?.value || (decision === 'REJECTED' ? '대표 검토 반려' : '대표 최종 승인')
+      };
+      const res = await fetch(`/api/drafts/${encodeURIComponent(draftId)}/ceo-decision`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body)
+      });
+      const result = await res.json();
+      if (res.ok && result.decided) {
+        actionFeedbackByDraft[draftId] =
+          result.decision === 'APPROVED'
+            ? `<div class="alert ok">대표(CEO) 최종 승인 완료: 이제 사내 견적대장·생산 가계획 반영 및 테스트 수신함 발행이 가능합니다.</div>`
+            : `<div class="alert err">대표(CEO) 반려 처리 완료: 본 견적(v${currentDetail.draftVersion})의 사내 반영 및 발행이 차단되었습니다.</div>`;
+      } else {
+        const msg = (result.reasons || []).join(' / ') || result.error || '대표 결재 차단';
+        actionFeedbackByDraft[draftId] = `<div class="alert err">대표 결재 거부(${escapeHtml(result.code || res.status)}): ${escapeHtml(msg)}</div>`;
+      }
+      await loadOverview();
+    }
+
+    async function publishToTestInbox() {
+      if (!currentDetail) return;
+      const draftId = currentDetail.draftId;
+      const body = {
+        expectedDraftVersion: currentDetail.draftVersion,
+        expectedDraftSha256: currentDetail.draftSha256
+      };
+      const res = await fetch(`/api/drafts/${encodeURIComponent(draftId)}/publish-test-inbox`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body)
+      });
+      const result = await res.json();
+      if (!publishHistoryByDraft[draftId]) {
+        publishHistoryByDraft[draftId] = [];
+      }
+      publishHistoryByDraft[draftId].push({
+        published: Boolean(result.published),
+        newlyCreated: Boolean(result.newlyCreated),
+        createdCount: Number(result.createdCount ?? 0),
+        quoteNumber: result.quoteNumber || null,
+        planNumber: result.planNumber || null,
+        receiptNumber: result.receiptNumber || null,
+        code: result.code || String(res.status)
+      });
+
+      if (result.published) {
+        const inputEl = document.getElementById('receiptLookupInput');
+        if (inputEl && result.receiptNumber) inputEl.value = result.receiptNumber;
+        const qInputEl = document.getElementById('erpQuoteLookupInput');
+        if (qInputEl && result.quoteNumber) qInputEl.value = result.quoteNumber;
+        const pInputEl = document.getElementById('erpPlanLookupInput');
+        if (pInputEl && result.planNumber) pInputEl.value = result.planNumber;
+
+        const planInfo = result.planNumber
+          ? ` / 생산 가계획 <strong class="mono">${escapeHtml(result.planNumber)}</strong>`
+          : ' / 생산 가계획 해당없음(미확보잔량 0개)';
+        actionFeedbackByDraft[draftId] = result.newlyCreated
+          ? `<div class="alert ok">내부 실행 MCP 반영 완료(createdCount=1): 사내 확정 견적 <strong class="mono">${escapeHtml(result.quoteNumber || '')}</strong>${planInfo} / 수신함 접수번호 <strong class="mono">${escapeHtml(result.receiptNumber)}</strong> (수신함 건수 ${result.inboxTotalCount}건).</div>`
+          : `<div class="alert ok">중복 방지 멱등 동작 확인(createdCount=0): 동일 승인 버전 재시도이므로 신규 생성 없이 기존 견적 <strong class="mono">${escapeHtml(result.quoteNumber || '')}</strong>${planInfo} / 접수번호 <strong class="mono">${escapeHtml(result.receiptNumber)}</strong>를 그대로 반환했습니다.</div>`;
+      } else {
+        const msg = (result.reasons || []).join(' / ') || result.error || '차단됨';
+        actionFeedbackByDraft[draftId] = `<div class="alert err">사내 반영·발행 차단(${escapeHtml(result.code || res.status)} · createdCount=0): ${escapeHtml(msg)}</div>`;
+      }
+      await loadOverview();
+    }
+
+    async function verifyCurrentApproval() {
+      if (!currentDetail) return;
+      const draftId = currentDetail.draftId;
+      const res = await fetch(`/api/drafts/${encodeURIComponent(draftId)}/verify-approval`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({})
+      });
+      const result = await res.json();
+      actionFeedbackByDraft[draftId] = result.valid
+        ? `<div class="alert ok">최종 승인 유효(${escapeHtml(result.code)}): 초안 해시·버전·직급 결재 요건 및 만료 전 상태 확인 완료.</div>`
+        : `<div class="alert err">최종 승인 미충족/차단(${escapeHtml(result.code)}): ${(result.reasons || []).map(escapeHtml).join(' / ')}</div>`;
+      await loadOverview();
+    }
+
+    async function simulateTamper(kind) {
+      if (!currentDetail) return;
+      const draftId = currentDetail.draftId;
+      const mutated = structuredClone(currentDetail.draft);
+      mutated.draftVersion = currentDetail.draftVersion + 1;
+      if (kind === 'bodyOnly9000') {
+        mutated.renderedCustomerMessage = mutated.renderedCustomerMessage.replace('개당 2,000원', '개당 9,000원');
+      } else if (kind === 'price9000') {
+        mutated.pricing.unitPricePreTaxKrw = 9000;
+      } else if (kind === 'badDate') {
+        mutated.dateDistinction.confirmedCustomerDeliveryDate = '2026-12-14';
+      }
+      await fetch('/api/drafts/validate-and-save', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ draft: mutated })
+      });
+      actionFeedbackByDraft[draftId] = `<div class="alert err">변조 초안(v${mutated.draftVersion}) 저장됨: 기존 승인이 무효화되고 서버 검산 및 새 발행이 차단됩니다.</div>`;
+      await loadOverview();
+    }
+
+    loadOverview();
+  </script>
+</body>
+</html>

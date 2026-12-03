@@ -1,0 +1,5 @@
+* text=auto eol=lf
+*.xlsx binary
+*.hwpx binary
+*.hwp binary
+*.pdf binary

@@ -1,0 +1,8 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>견적톡 · 업종별 문의</title><link rel="stylesheet" href="/channels.css"><script defer src="/channels.js"></script></head>
+<body><header><a href="/workspace">‹ 견적톡 업무 화면</a><span>가상 업무 시연</span></header>
+<main><section class="controls"><h1>업종별 문의</h1><label for="profile">업종 설정 파일</label><select id="profile" disabled></select><code id="file"></code>
+<h2>적용 기준</h2><p id="rule"></p><h2>카카오 챗봇 스킬 URL</h2><code id="endpoint"></code><button id="copy" type="button">URL 복사</button><small>개발용 챗봇에 등록할 공개 시연용 URL입니다. 가상 문의만 입력해 주세요.</small></section>
+<section class="chat"><div class="heading"><strong id="name">문의 채널</strong><span>웹 스킬 테스트</span></div><div id="thread" role="log" aria-live="polite"></div><form id="send"><label for="utterance">테스트 발화</label><div class="compose"><input id="utterance" required maxlength="1000" autocomplete="off"><button id="go" disabled>전송</button></div></form></section>
+<section class="cost"><h2>월 업무비 비교</h2><p>동일한 문의 한 건을 기준으로 입력하세요. 초기값은 모두 시연용 가정입니다.</p>
+<div id="inputs"></div><output id="estimate" aria-live="polite"></output><small>업무 시간의 금액 환산치입니다. 운영비에는 모델·서버·저장소·유지보수 등 예상 월 비용을 포함하세요. 초기 구축비는 별도입니다.</small></section></main></body></html>

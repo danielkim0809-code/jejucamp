@@ -1,0 +1,166 @@
+{
+  "isSyntheticOnly": true,
+  "liveComparison": {
+    "comparedAt": "2026-12-02T04:20:28.074Z",
+    "sharedInquiryText": "삼성전자(시연용 가상 거래처) 구매담당입니다. A커넥터 500개를 2026-12-11 희망 납기로 발주 검토 중입니다. 현재 가용재고로 납기 대응이 가능한지, 적용 단가(세전 기준) 및 부족 시 입고 예정일·분할 협의 방안을 계약 근거와 함께 알려주세요.",
+    "allComparisonsPassed": true,
+    "costPolicyNote": "stock_320은 어제 검증 완료된 실호출 로그(team-vertex-20261201-230447-25c975-quote)를 재사용했고, stock_600과 partial_inbound_50 두 사례만 상한(14회·105초) 안에서 신규 실호출했습니다.",
+    "scenarios": {
+      "stock_600": {
+        "scenarioId": "stock_600",
+        "runId": "team-vertex-20261202-101134-753864",
+        "caseRunId": "team-vertex-20261202-101134-753864",
+        "reusedExistingLiveEvidence": false,
+        "modelCallCount": 11,
+        "participatingAgents": [
+          "coordinator_agent",
+          "intake_agent",
+          "supply_agent",
+          "contract_agent",
+          "response_agent"
+        ],
+        "mcpToolSequence": [
+          "supply_agent:get_inventory",
+          "contract_agent:get_customer_unit_price"
+        ],
+        "inboundScheduleCalled": false,
+        "adkOrphanWarningCount": 0,
+        "verifiedSummary": {
+          "requestedQty": 500,
+          "currentAvailableAllocatedQty": 500,
+          "scheduledInboundAllocatedQty": 0,
+          "unbackedShortageQty": 0,
+          "requestedDeliveryDate": "2026-12-11",
+          "warehouseInboundDates": [],
+          "confirmedCustomerDeliveryDate": null,
+          "unitPricePreTaxKrw": 2000,
+          "taxBasis": "pre_tax",
+          "totalSupplyAmountPreTaxKrw": 1000000,
+          "contractVersion": "2026.11-v1.2",
+          "appliedClauseIds": [
+            "CLAUSE-PRICE-04"
+          ]
+        },
+        "casePassed": true
+      },
+      "stock_320": {
+        "scenarioId": "stock_320",
+        "runId": "team-vertex-20261201-230447-25c975-quote",
+        "caseRunId": "team-vertex-20261201-230447-25c975-quote",
+        "reusedExistingLiveEvidence": true,
+        "modelCallCount": 12,
+        "participatingAgents": [
+          "coordinator_agent",
+          "intake_agent",
+          "supply_agent",
+          "contract_agent",
+          "response_agent"
+        ],
+        "mcpToolSequence": [
+          "supply_agent:get_inventory",
+          "supply_agent:get_inbound_schedule",
+          "contract_agent:get_customer_unit_price"
+        ],
+        "inboundScheduleCalled": true,
+        "adkOrphanWarningCount": 0,
+        "verifiedSummary": {
+          "requestedQty": 500,
+          "currentAvailableAllocatedQty": 320,
+          "scheduledInboundAllocatedQty": 180,
+          "unbackedShortageQty": 0,
+          "requestedDeliveryDate": "2026-12-11",
+          "warehouseInboundDates": [
+            "2026-12-14"
+          ],
+          "confirmedCustomerDeliveryDate": null,
+          "unitPricePreTaxKrw": 2000,
+          "taxBasis": "pre_tax",
+          "totalSupplyAmountPreTaxKrw": 1000000,
+          "contractVersion": "2026.11-v1.2",
+          "appliedClauseIds": [
+            "CLAUSE-PRICE-04",
+            "CLAUSE-SPLIT-07"
+          ]
+        },
+        "casePassed": true
+      },
+      "partial_inbound_50": {
+        "scenarioId": "partial_inbound_50",
+        "runId": "team-vertex-20261202-101221-582ffa",
+        "caseRunId": "team-vertex-20261202-101221-582ffa",
+        "reusedExistingLiveEvidence": false,
+        "modelCallCount": 12,
+        "participatingAgents": [
+          "coordinator_agent",
+          "intake_agent",
+          "supply_agent",
+          "contract_agent",
+          "response_agent"
+        ],
+        "mcpToolSequence": [
+          "supply_agent:get_inventory",
+          "supply_agent:get_inbound_schedule",
+          "contract_agent:get_customer_unit_price"
+        ],
+        "inboundScheduleCalled": true,
+        "adkOrphanWarningCount": 0,
+        "verifiedSummary": {
+          "requestedQty": 500,
+          "currentAvailableAllocatedQty": 320,
+          "scheduledInboundAllocatedQty": 50,
+          "unbackedShortageQty": 130,
+          "requestedDeliveryDate": "2026-12-11",
+          "warehouseInboundDates": [
+            "2026-12-14"
+          ],
+          "confirmedCustomerDeliveryDate": null,
+          "unitPricePreTaxKrw": 2000,
+          "taxBasis": "pre_tax",
+          "totalSupplyAmountPreTaxKrw": 1000000,
+          "contractVersion": "2026.11-v1.2",
+          "appliedClauseIds": [
+            "CLAUSE-PRICE-04",
+            "CLAUSE-SPLIT-07",
+            "CLAUSE-UNBACKED-08"
+          ]
+        },
+        "casePassed": true
+      }
+    }
+  },
+  "vertexSearchStatus": {
+    "checkedAt": "2026-12-02T01:11:30.114141+00:00",
+    "vertexAiSearchLiveVerified": false,
+    "status": "unverified_service_disabled_or_no_existing_index",
+    "directContractVerificationPassed": true,
+    "disclosure": "캠프 프로젝트에서 Discovery Engine(Vertex AI Search) API가 비활성화 상태이거나 기존 수업용 인덱스가 없어 별도 API 활성화·과금 설정 없이 Vertex AI Search 실검증은 '미검증(false)'으로 유지하고, 계약 마크다운 SHA-256 해시 및 조항 원문 직접 대조 결과를 근거로 사용합니다."
+  },
+  "verifiedScenarioDraftSeeds": {
+    "stock_600": {
+      "sourceRunId": "team-vertex-20261202-101134-753864",
+      "renderedCustomerMessage": "안녕하십니까 삼성전자 담당자님 전자부품 견적 및 수급 검토 관련 시연용 가상 회신 안내입니다\n\n[검증된 수량·납기·단가 요약 (시연용 가상 자료)]\n- 문의 기준: A커넥터 요청 500개 / 희망 납기 2026-12-11\n- 현재 가용재고 우선 대응: 500개 (공급가액 세전 1,000,000원)\n- 고객 납품 확정일: 미확정(null) — 창고 입고 예정일은 고객 도착 납품 확정일이 아니므로 별도 납품 협의 대상입니다.\n- 적용 단가 및 총액: 개당 2,000원 (세전·부가가치세 별도) / 총 공급가액 1,000,000원 (세전)\n- 계약 근거: 버전 2026.11-v1.2 (제4조 (적용 단가 및 부가세 기준) [CLAUSE-PRICE-04])\n\n[담당 에이전트 상세 안내]\n현재 가용재고 및 우선 배정 수량으로 요청 수량 500개 전량 대응이 가능합니다. 추가 입고 조회를 생략하였으며 고객 납품 확정일은 출하 및 운송 확인 후 별도 확정해야 합니다.\n품목 A커넥터의 세전 개당 단가는 2000원이며 총 세전 공급가액은 1000000원입니다. 본 단가 산정 및 거래 조건은 계약 문서 버전 2026.11-v1.2 및 적용 조항 제4조 (적용 단가 및 부가세 기준) CLAUSE-PRICE-04에 근거합니다.\n본 안내는 검토 초안으로 실제 재고 차감이나 최종 견적 발송이 완료되지 않았음을 안내해 드립니다\n\n<QUOTE_JSON>\n{\n  \"requestedQty\": 500,\n  \"currentAvailableAllocatedQty\": 500,\n  \"scheduledInboundAllocatedQty\": 0,\n  \"unbackedShortageQty\": 0,\n  \"inboundDateAllocations\": [],\n  \"confirmedCustomerDeliveryDate\": null,\n  \"unbackedShortageStatus\": null,\n  \"unitPricePreTaxKrw\": 2000,\n  \"taxBasis\": \"pre_tax\",\n  \"totalSupplyAmountPreTaxKrw\": 1000000,\n  \"contractVersion\": \"2026.11-v1.2\",\n  \"appliedClauseIds\": [\n    \"CLAUSE-PRICE-04\"\n  ]\n}\n</QUOTE_JSON>",
+      "toolCallSummary": [
+        "supply_agent:get_inventory",
+        "contract_agent:get_customer_unit_price"
+      ]
+    },
+    "stock_320": {
+      "sourceRunId": "team-vertex-20261201-230447-25c975-quote",
+      "renderedCustomerMessage": "안녕하십니까, 삼성전자 전자부품 견적 운영팀 회신 에이전트입니다. 본 회신은 시연을 위한 가상 자료 안내입니다.\n\n[검증된 수량·납기·단가 요약 (시연용 가상 자료)]\n- 문의 기준: A커넥터 요청 500개 / 희망 납기 2026-12-11\n- 현재 가용재고 우선 대응: 320개 (공급가액 세전 640,000원)\n- 당사 창고 입고 예정 배정: 2026-12-14 창고 입고 예정 180개 (공급가액 세전 360,000원 / 고객 납품일 미확정·검수·출하·운송 후속 협의)\n- 고객 납품 확정일: 미확정(null) — 창고 입고 예정일은 고객 도착 납품 확정일이 아니므로 별도 납품 협의 대상입니다.\n- 적용 단가 및 총액: 개당 2,000원 (세전·부가가치세 별도) / 총 공급가액 1,000,000원 (세전)\n- 계약 근거: 버전 2026.11-v1.2 (제4조 (적용 단가 및 부가세 기준) [CLAUSE-PRICE-04], 제7조 (가용재고 부족 시 분할 납품 및 납기 협의) [CLAUSE-SPLIT-07])\n\n[담당 에이전트 상세 안내]\n현재 가용 우선 배정 수량은 320개이며, 날짜별 창고 입고 예정 수량은 2026-12-14 창고 입고 180개입니다. 조회된 창고 입고 예정일은 고객 납품 확정일이 아니므로 검수, 출하, 운송 일정을 반영해 후속 납품일을 별도 협의해야 합니다.\n세전 부가가치세 별도 개당 단가는 2000원이며, 총 세전 공급가액은 1000000원입니다. 계약 문서 버전은 2026.11-v1.2이며, 적용된 모든 조항은 제4조 (적용 단가 및 부가세 기준)(CLAUSE-PRICE-04) 및 제7조 (가용재고 부족 시 분할 납품 및 납기 협의)(CLAUSE-SPLIT-07)에 근거합니다.\n본 안내는 검토 초안이며 실제 재고 차감이나 견적 발송이 완료되지 않은 가상 시연 안내입니다.\n\n<QUOTE_JSON>\n{\n  \"requestedQty\": 500,\n  \"currentAvailableAllocatedQty\": 320,\n  \"scheduledInboundAllocatedQty\": 180,\n  \"unbackedShortageQty\": 0,\n  \"inboundDateAllocations\": [\n    {\n      \"warehouseInboundDate\": \"2026-12-14\",\n      \"allocatedQty\": 180\n    }\n  ],\n  \"confirmedCustomerDeliveryDate\": null,\n  \"unbackedShortageStatus\": null,\n  \"unitPricePreTaxKrw\": 2000,\n  \"taxBasis\": \"pre_tax\",\n  \"totalSupplyAmountPreTaxKrw\": 1000000,\n  \"contractVersion\": \"2026.11-v1.2\",\n  \"appliedClauseIds\": [\n    \"CLAUSE-PRICE-04\",\n    \"CLAUSE-SPLIT-07\"\n  ]\n}\n</QUOTE_JSON>",
+      "toolCallSummary": [
+        "supply_agent:get_inventory",
+        "supply_agent:get_inbound_schedule",
+        "contract_agent:get_customer_unit_price"
+      ]
+    },
+    "partial_inbound_50": {
+      "sourceRunId": "team-vertex-20261202-101221-582ffa",
+      "renderedCustomerMessage": "안녕하십니까 삼성전자 담당자님, 본 회신은 전자부품 공급 가능 여부 및 견적 산출을 위한 시연용 가상 자료입니다.\n\n[검증된 수량·납기·단가 요약 (시연용 가상 자료)]\n- 문의 기준: A커넥터 요청 500개 / 희망 납기 2026-12-11\n- 현재 가용재고 우선 대응: 320개 (공급가액 세전 640,000원)\n- 당사 창고 입고 예정 배정: 2026-12-14 창고 입고 예정 50개 (공급가액 세전 100,000원 / 고객 납품일 미확정·검수·출하·운송 후속 협의)\n- 입고 근거 없는 부족 잔량: 130개 (일정 미정)\n- 고객 납품 확정일: 미확정(null) — 창고 입고 예정일은 고객 도착 납품 확정일이 아니므로 별도 납품 협의 대상입니다.\n- 적용 단가 및 총액: 개당 2,000원 (세전·부가가치세 별도) / 총 공급가액 1,000,000원 (세전)\n- 계약 근거: 버전 2026.11-v1.2 (제4조 (적용 단가 및 부가세 기준) [CLAUSE-PRICE-04], 제7조 (가용재고 부족 시 분할 납품 및 납기 협의) [CLAUSE-SPLIT-07], 제8조 (입고 근거 미확보 잔량의 일정 미정 표기) [CLAUSE-UNBACKED-08])\n\n[담당 에이전트 상세 안내]\n요청하신 A커넥터 500개 중 현재 가용재고 320개를 우선 배정하였으며, 날짜별 창고 입고 예정인 2026-12-14에 50개를 추가 배정하였습니다. 잔여 부족분 130개는 입고 일정이 미정입니다. 조회된 창고 입고 예정일은 고객 납품 확정일이 아니므로 검수, 출하, 운송 일정을 반영하여 후속 납품일을 별도로 협의해야 합니다.\n품목 A커넥터의 세전 개당 단가는 2,000원이며, 총 세전 공급가액은 1,000,000원입니다. 본 견적 및 공급 조건은 계약 문서 버전 2026.11-v1.2를 기준으로 하였으며 적용된 조항은 제4조 (적용 단가 및 부가세 기준)(CLAUSE-PRICE-04), 제7조 (가용재고 부족 시 분할 납품 및 납기 협의)(CLAUSE-SPLIT-07), 제8조 (입고 근거 미확보 잔량의 일정 미정 표기)(CLAUSE-UNBACKED-08)입니다.\n본 안내는 검토를 위한 초안으로 실제 재고 차감이나 견적 발송이 완료되지 않았음을 안내해 드립니다.\n\n<QUOTE_JSON>\n{\n  \"requestedQty\": 500,\n  \"currentAvailableAllocatedQty\": 320,\n  \"scheduledInboundAllocatedQty\": 50,\n  \"unbackedShortageQty\": 130,\n  \"inboundDateAllocations\": [\n    {\n      \"warehouseInboundDate\": \"2026-12-14\",\n      \"allocatedQty\": 50\n    }\n  ],\n  \"confirmedCustomerDeliveryDate\": null,\n  \"unbackedShortageStatus\": \"undetermined\",\n  \"unitPricePreTaxKrw\": 2000,\n  \"taxBasis\": \"pre_tax\",\n  \"totalSupplyAmountPreTaxKrw\": 1000000,\n  \"contractVersion\": \"2026.11-v1.2\",\n  \"appliedClauseIds\": [\n    \"CLAUSE-PRICE-04\",\n    \"CLAUSE-SPLIT-07\",\n    \"CLAUSE-UNBACKED-08\"\n  ]\n}\n</QUOTE_JSON>",
+      "toolCallSummary": [
+        "supply_agent:get_inventory",
+        "supply_agent:get_inbound_schedule",
+        "contract_agent:get_customer_unit_price"
+      ]
+    }
+  }
+}
